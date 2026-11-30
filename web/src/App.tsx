@@ -77,6 +77,7 @@ import SavedCourseList from './SavedCourseList';
 import { readSavedCourses, savedCourseStorageKey, toggleSavedCourse } from './savedCourseStore';
 import MyRegionSheet from './MyRegionSheet';
 import SavedPlaceUseSheet from './SavedPlaceUseSheet';
+import SavedPlacePicker from './SavedPlacePicker';
 import { afterSheetClose } from './sheetNavigation';
 import { placeProposalDestinations, proposeSavedPlace, type PlaceProposalTarget } from './together/placeProposal';
 import { isCreationPlannerRoute, retainCreationHandoff, TRIP_DRAFT_ROUTE } from './together/creationHandoff';
@@ -2300,7 +2301,6 @@ function Saved({ places, journeys, viewerId, draft, onDraftChange, onCreate, onR
   const [mapPlace, setMapPlace] = useState<Place | null>(null);
   const [visiblePlaceIds, setVisiblePlaceIds] = useState<string[] | null>(null);
   const [choosingPlaces, setChoosingPlaces] = useState(false);
-  const [chosenPlaceIds, setChosenPlaceIds] = useState<string[]>([]);
   const filteredPlaces = visiblePlaceIds === null ? places : places.filter(place => visiblePlaceIds.includes(place.id));
   const [collapsedRegions, setCollapsedRegions] = useState<string[]>([]);
   const savedRegionNames = Array.from(new Set(filteredPlaces.map(landmarkRegion))).sort((a, b) => domesticRegionOrder.indexOf(a) - domesticRegionOrder.indexOf(b));
@@ -2333,24 +2333,15 @@ function Saved({ places, journeys, viewerId, draft, onDraftChange, onCreate, onR
     {libraryView === 'courses' && <SavedCourseList library={courseLibrary} templates={courseTemplates} onOpen={onOpenCourse} onTravel={onCourseTravel} onAppointment={onCourseAppointment} onRemove={onRemoveCourse} onExplore={onExploreCourses}/>}
     <div hidden={libraryView !== 'places'}>
     <InterestCollections places={places} viewerId={viewerId} onAddToTrip={onAdd} onCreateTrip={onCollectionCreate} onExplore={onGoDiscover} onVisiblePlaceIdsChange={setVisiblePlaceIds}/>
-    {choosingPlaces && libraryView === "places" && <BottomSheet title="사용할 장소 고르기" onClose={() => setChoosingPlaces(false)}>
-      <div className="saved-use-picker">{selectedPlaces.map(place => <label key={place.id}>
-        <span><strong>{place.name}</strong><small>{place.area}</small></span>
-        <input type="checkbox" checked={chosenPlaceIds.includes(place.id)} onChange={event => { const checked = event.target.checked; setChosenPlaceIds(ids => checked ? [...ids, place.id] : ids.filter(id => id !== place.id)); }}/>
-      </label>)}<button type="button" className="primary wide" disabled={!chosenPlaceIds.some(id => selectedPlaces.some(place => place.id === id))} onClick={() => {
-        const byId = new Map(selectedPlaces.map(place => [place.id, place]));
-        const chosen = chosenPlaceIds.flatMap(id => { const place = byId.get(id); return place ? [place] : []; });
-        setChoosingPlaces(false);
-        onUsePlaces(chosen);
-      }}>{chosenPlaceIds.length ? `${chosenPlaceIds.length}곳 사용하기` : '장소를 선택해 주세요'}</button></div>
-    </BottomSheet>}
+    {choosingPlaces && libraryView === 'places' && <SavedPlacePicker places={places} visiblePlaces={selectedPlaces}
+      onClose={() => setChoosingPlaces(false)} onUse={chosen => { setChoosingPlaces(false); onUsePlaces(chosen); }}/>}
     {places.length > 0 && <SavedTripControls draft={draft} places={places} automaticPlaces={selectedPlaces} onChange={onDraftChange} onCreate={onCreate}
       browseControls={<div className="interest-view-toggle" role="group" aria-label="관심 장소 보기">
         <button type="button" aria-pressed={displayMode === 'list'} onClick={() => setDisplayMode('list')}>목록</button>
         <button type="button" aria-pressed={displayMode === 'map'} onClick={() => setDisplayMode('map')}>지도</button>
       </div>}
-      browseActions={selectedPlaces.length > 1 && !draft.active && <button type="button" className="saved-use-multiple" aria-haspopup="dialog"
-        onClick={() => { setChosenPlaceIds([]); setChoosingPlaces(true); }}>여러 곳 선택</button>}/>}
+      browseActions={places.length > 1 && !draft.active && <button type="button" className="saved-use-multiple" aria-haspopup="dialog"
+        onClick={() => setChoosingPlaces(true)}>여러 곳 선택</button>}/>}
     {displayMode === 'map' && <InterestPlacesMap places={selectedPlaces} onSelectPlace={setMapPlace}/>}
     <div hidden={displayMode !== 'list'}>
     {places.length ? <><div className="saved-region-groups">{!visibleSavedGroups.length && <p className="saved-filter-empty">선택한 조건에 맞는 장소가 없어요.</p>}{visibleSavedGroups.map(({ region, places: regionPlaces }) => { const collapsed = collapsedRegions.includes(region); return <section className="saved-region-section" key={region}><button type="button" className="saved-region-heading" onClick={() => toggleSavedRegion(region)} aria-expanded={!collapsed}><span><strong>{region}</strong><small>{regionPlaces.length}{copy("곳")}</small></span><span>{regionPlaces.map((place) => place.name).join(' · ')}</span>{collapsed ? <ArrowDown size={17} /> : <ArrowUp size={17} />}</button>{!collapsed && <div className="saved-list">{regionPlaces.map((place) => <SavedPlaceCard key={place.id} place={place} placement={placementsByPlace.get(place.id)} selection={selectionFor(place)} onRemove={onRemove} onAdd={pick} onUse={draft.active ? undefined : onUsePlace} />)}</div>}</section>; })}</div></> : <div className="empty saved-empty"><span className="empty-icon"><Bookmark size={28} /></span><h2>{copy("내 장소를 더 담아보세요")}</h2><p>{copy("음식점·카페·숙소 등 마음에 드는 장소를 저장하면")}<br />{copy("저장한 장소로 약속을 만들거나 모임에 제안할 수 있어요.")}</p><button className="outline" onClick={onGoDiscover}><Compass size={17} />{copy("장소 둘러보기")}</button></div>}

@@ -6,8 +6,8 @@ import crypto from 'node:crypto';
 const root = new URL('../../', import.meta.url);
 const sources = JSON.parse(fs.readFileSync(new URL('assets/spotlog/licensed-places/ATTRIBUTION.json', root), 'utf8'));
 
-test('six discovery places have distinct actual photo files and complete reusable attribution', () => {
-  const expectedCounts = { 'jeju-hyeopjae': 2, 'jeju-osulloc': 2, 'jeju-sagye': 2, 'jeju-saebyeol': 2, 'seoul-seoulforest': 1, 'gangneung-anmok': 1 };
+test('licensed places have distinct actual photo files and complete reusable attribution', () => {
+  const expectedCounts = { 'jeju-hyeopjae': 2, 'jeju-osulloc': 2, 'jeju-sagye': 2, 'jeju-saebyeol': 2, 'seoul-seoulforest': 1, 'gangneung-anmok': 1, 'gyeonggi-suwon-hwaseong': 1, 'gyeonggi-yangpyeong-dumulmeori': 1 };
   const counts = {};
   const seen = new Set();
   for (const source of sources) {

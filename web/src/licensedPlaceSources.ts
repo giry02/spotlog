@@ -9,6 +9,8 @@ import photo6 from '../../assets/spotlog/licensed-places/saebyeol-autumn.jpg';
 import photo7 from '../../assets/spotlog/licensed-places/saebyeol-ridge.jpg';
 import photo8 from '../../assets/spotlog/licensed-places/seoulforest-path.jpg';
 import photo9 from '../../assets/spotlog/licensed-places/anmok-beach.jpg';
+import addedPhoto1 from '../../assets/spotlog/licensed-places/suwon-janganmun.jpg';
+import addedPhoto2 from '../../assets/spotlog/licensed-places/yangpyeong-dumulmeori.jpg';
 
 /** Actual place photos; original attribution and licenses are per asset. */
 export const licensedPlaceSources: PhotoSource[] = [
@@ -191,5 +193,39 @@ export const licensedPlaceSources: PhotoSource[] = [
   "reuseNote": "저작자와 출처·이용허락 링크를 표시해야 합니다. 사진을 수정하여 공유할 때에는 동일한 이용허락 조건을 따라야 합니다.",
   "caption": "바다를 바라보는 안목해변의 전망대.",
   "objectPosition": "50% 50%"
-}, image: photo9 }
+}, image: photo9 },
+  { ...{
+  "id": "commons-suwon-janganmun",
+  "placeId": "gyeonggi-suwon-hwaseong",
+  "title": "수원화성 · 장안문",
+  "originalTitle": "Jangangmun 20240929 002.jpg",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Jangangmun_20240929_002.jpg",
+  "imageSourceUrl": "https://upload.wikimedia.org/wikipedia/commons/9/99/Jangangmun_20240929_002.jpg",
+  "owner": "Wikimedia Commons",
+  "author": "Mobius6",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "verifiedAt": "2026-11-30",
+  "publishedAt": "2024-09-29",
+  "changes": "Wikimedia Commons 제공 960px 축소본. 화면 비율에 따라 일부가 잘려 보일 수 있어요.",
+  "caption": "수원화성의 북쪽 성문인 장안문.",
+  "objectPosition": "50% 50%"
+}, image: addedPhoto1 },
+  { ...{
+  "id": "commons-yangpyeong-dumulmeori",
+  "placeId": "gyeonggi-yangpyeong-dumulmeori",
+  "title": "두물머리 · 강변 풍경",
+  "originalTitle": "Yangpyeong Dumulmeori 2019-11-11.jpg",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Yangpyeong_Dumulmeori_2019-11-11.jpg",
+  "imageSourceUrl": "https://upload.wikimedia.org/wikipedia/commons/5/54/Yangpyeong_Dumulmeori_2019-11-11.jpg",
+  "owner": "Wikimedia Commons",
+  "author": "Foxy1219",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "verifiedAt": "2026-11-30",
+  "publishedAt": "2019-11-11",
+  "changes": "Wikimedia Commons 제공 960px 축소본. 화면 비율에 따라 일부가 잘려 보일 수 있어요.",
+  "caption": "양평 두물머리의 강변 풍경.",
+  "objectPosition": "50% 50%"
+}, image: addedPhoto2 }
 ];
