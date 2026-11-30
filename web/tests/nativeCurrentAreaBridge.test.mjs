@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CURRENT_AREA_CONSENT_VERSION, parseNativeToWebMessage, parseWebToNativeMessage } from '../../shared/hybridBridge.ts';
+import { CURRENT_AREA_CONSENT_VERSION, ROUTE_DIRECTIONS_CONSENT_VERSION, parseNativeToWebMessage, parseWebToNativeMessage } from '../../shared/hybridBridge.ts';
 import { isNativeCurrentLocationAvailable, requestNativeCurrentPosition } from '../src/nativeLocationBridge.ts';
 import { acquireCurrentArea, CurrentAreaError } from '../src/currentAreaService.ts';
 
 const consent = { accepted: true, purpose: 'GROUP_NEARBY', version: CURRENT_AREA_CONSENT_VERSION };
+const routeConsent = { accepted: true, purpose: 'ROUTE_DIRECTIONS', version: ROUTE_DIRECTIONS_CONSENT_VERSION };
 const sessionId = 'native_session_0123456789012345';
 function fixture() {
   const originals = new Map(['window', 'document'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -46,6 +47,29 @@ test('native web adapter correlates document/session/request and ignores foreign
     assert.deepEqual(await pending, { latitude: 37.45, longitude: 126.68, accuracy: 900 });
     env.reply(); assert.equal(env.sent.length, 1);
     env.window.top = {}; assert.equal(isNativeCurrentLocationAvailable(), false);
+  } finally { env.restore(); }
+});
+
+test('native route lookup requires its own consent and a shell that supports it', async () => {
+  const env = fixture();
+  try {
+    const controller = new AbortController();
+    assert.equal(isNativeCurrentLocationAvailable('ROUTE_DIRECTIONS'), false);
+    await assert.rejects(requestNativeCurrentPosition({ consent: routeConsent, signal: controller.signal }), { code: 'UNAVAILABLE' });
+    assert.equal(env.sent.length, 0);
+    env.window.__SPOTLOG_LOCATION_BRIDGE__.routeDirections = ROUTE_DIRECTIONS_CONSENT_VERSION;
+    assert.equal(isNativeCurrentLocationAvailable('ROUTE_DIRECTIONS'), true);
+    await assert.rejects(requestNativeCurrentPosition({ consent: { ...routeConsent, version: CURRENT_AREA_CONSENT_VERSION }, signal: controller.signal }), { code: 'UNAVAILABLE' });
+    const pending = requestNativeCurrentPosition({ consent: routeConsent, signal: controller.signal });
+    const request = env.sent[0];
+    assert.equal(request.payload.purpose, 'ROUTE_DIRECTIONS');
+    assert.equal(request.payload.consentVersion, ROUTE_DIRECTIONS_CONSENT_VERSION);
+    assert.deepEqual(parseWebToNativeMessage(JSON.stringify(request)), request);
+    const otherPurpose = { ...request, payload: { ...request.payload, purpose: 'GROUP_NEARBY' } };
+    assert.equal(parseWebToNativeMessage(JSON.stringify(otherPurpose)), null);
+    env.reply();
+    assert.deepEqual(await pending, { latitude: 37.45, longitude: 126.68, accuracy: 900 });
+    assert.equal(isNativeCurrentLocationAvailable(), true);
   } finally { env.restore(); }
 });
 

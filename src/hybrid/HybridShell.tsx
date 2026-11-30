@@ -5,7 +5,7 @@ import * as Location from 'expo-location';
 import { ActivityIndicator, Alert, BackHandler, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import WebView, { type WebViewMessageEvent, type WebViewNavigation } from 'react-native-webview';
-import { parseWebToNativeMessage, type NativeToWebMessage, type NotificationPreferences, type NativeLocationErrorCode } from '../../shared/hybridBridge';
+import { ROUTE_DIRECTIONS_CONSENT_VERSION, parseWebToNativeMessage, type NativeToWebMessage, type NotificationPreferences, type NativeLocationErrorCode } from '../../shared/hybridBridge';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -91,7 +91,7 @@ export function HybridShell() {
   }, []);
 
   const locationCapabilityScript = `if (window === window.top && !window.__SPOTLOG_LOCATION_BRIDGE__) {
-    Object.defineProperty(window, '__SPOTLOG_LOCATION_BRIDGE__', { value: { version: 1, sessionId: ${JSON.stringify(locationSession.current)} }, writable: false, configurable: false });
+    Object.defineProperty(window, '__SPOTLOG_LOCATION_BRIDGE__', { value: Object.freeze({ version: 1, sessionId: ${JSON.stringify(locationSession.current)}, routeDirections: ${JSON.stringify(ROUTE_DIRECTIONS_CONSENT_VERSION)} }), writable: false, configurable: false });
   } true;`;
 
   useEffect(() => {
@@ -242,11 +242,17 @@ export function HybridShell() {
     }
   }, [sendToWeb, updateNotificationPreferences]);
 
-  const handleNavigation = useCallback((request: WebViewNavigation) => {
+  const handleNavigation = useCallback((request: WebViewNavigation & { isTopFrame?: boolean }) => {
     if (request.url === 'about:blank') return true;
     try {
       const target = new URL(request.url);
       if (trustedOrigin && target.origin === trustedOrigin) return true;
+      if (request.isTopFrame === false) {
+        return target.origin === 'https://www.google.com'
+          && ['/maps/embed', '/maps/embed/v1/directions'].includes(target.pathname)
+          && !target.username && !target.password
+          && isEntryDocument(request.mainDocumentURL ?? locationDocument.current.url);
+      }
       if (['http:', 'https:'].includes(target.protocol)) {
         void Linking.openURL(target.toString()).catch(() => Alert.alert('링크를 열 수 없어요', '잠시 후 다시 시도해 주세요.'));
       }

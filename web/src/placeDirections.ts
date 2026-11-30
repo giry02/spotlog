@@ -51,3 +51,64 @@ export function naverDirectionsUrl(place: DirectionsPlace): string {
   });
   return `https://map.naver.com/index.nhn?${params}`;
 }
+
+export type RouteCoordinates = { lat: number; lng: number };
+export type KakaoRouteMode = Exclude<GoogleTravelMode, 'transit'>;
+export type KakaoRoute = {
+  provider: 'kakao';
+  distanceMeters: number;
+  durationSeconds: number;
+  geometry: [number, number][];
+};
+
+export function directionsCoordinates(place: DirectionsPlace): RouteCoordinates | null {
+  return hasVerifiedCoordinates(place) ? { lat: place.lat, lng: place.lng } : null;
+}
+
+export function googleTransitEmbedUrl(key: string, origin: RouteCoordinates, place: DirectionsPlace, en?: boolean): string | null {
+  const destination = googlePlaceQuery(place);
+  if (!key || !destination) return null;
+  const params = new URLSearchParams({
+    key, origin: `${origin.lat},${origin.lng}`, destination, mode: 'transit', language: en ? 'en' : 'ko', region: 'KR',
+  });
+  return `https://www.google.com/maps/embed/v1/directions?${params}`;
+}
+
+export function placeDirectionsEndpoint(value: string | undefined, siteOrigin: string): URL | null {
+  if (!value) return null;
+  try {
+    if (value !== '/api/place-directions' && !value.startsWith('https://')) return null;
+    const url = new URL(value, siteOrigin);
+    if (url.username || url.password || url.search || url.hash || url.pathname !== '/api/place-directions' ||
+      (url.protocol !== 'https:' && (url.origin !== siteOrigin || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)))) return null;
+    return url;
+  } catch { return null; }
+}
+
+function isKakaoRoute(value: unknown): value is KakaoRoute {
+  if (typeof value !== 'object' || !value) return false;
+  const route = value as Partial<KakaoRoute>;
+  return route.provider === 'kakao' && typeof route.distanceMeters === 'number' && Number.isFinite(route.distanceMeters) && route.distanceMeters > 0
+    && typeof route.durationSeconds === 'number' && Number.isFinite(route.durationSeconds) && route.durationSeconds >= 0
+    && Array.isArray(route.geometry) && route.geometry.length >= 2 && route.geometry.length <= 50000
+    && route.geometry.every(point => Array.isArray(point) && point.length === 2 && Number.isFinite(point[0]) && Number.isFinite(point[1])
+      && Math.abs(point[0]) <= 180 && Math.abs(point[1]) <= 90);
+}
+
+export async function fetchKakaoDirections(endpoint: URL, mode: KakaoRouteMode, origin: RouteCoordinates, destination: RouteCoordinates,
+  signal: AbortSignal): Promise<KakaoRoute | null> {
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    body: JSON.stringify({ mode, origin, destination }),
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'omit',
+    redirect: 'error',
+    cache: 'no-store',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error('Kakao directions request failed');
+  const value: unknown = await response.json();
+  if (!isKakaoRoute(value)) throw new Error('Invalid Kakao directions');
+  return value;
+}

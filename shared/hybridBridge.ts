@@ -9,6 +9,8 @@ export interface NotificationPreferences {
 }
 
 export const CURRENT_AREA_CONSENT_VERSION = '2026-11-20';
+export const ROUTE_DIRECTIONS_CONSENT_VERSION = '2026-11-30';
+export type NativeLocationPurpose = 'GROUP_NEARBY' | 'ROUTE_DIRECTIONS';
 export interface NativeLocationCoordinates { latitude: number; longitude: number; accuracy: number }
 export type NativeLocationErrorCode = 'DENIED' | 'UNAVAILABLE' | 'TIMEOUT' | 'INACCURATE';
 export interface NativeLocationRequest {
@@ -16,7 +18,12 @@ export interface NativeLocationRequest {
   sessionId: string;
   consentAccepted: true;
   consentVersion: string;
-  purpose: 'GROUP_NEARBY';
+  purpose: NativeLocationPurpose;
+}
+
+export function matchesNativeLocationConsent(purpose: unknown, version: unknown): purpose is NativeLocationPurpose {
+  return (purpose === 'GROUP_NEARBY' && version === CURRENT_AREA_CONSENT_VERSION)
+    || (purpose === 'ROUTE_DIRECTIONS' && version === ROUTE_DIRECTIONS_CONSENT_VERSION);
 }
 
 export type WebToNativeMessage =
@@ -52,10 +59,11 @@ export function parseWebToNativeMessage(value: string): WebToNativeMessage | nul
     const message: unknown = JSON.parse(value);
     if (!isRecord(message)) return null;
     if (message.type === 'READY') return { type: 'READY' };
-    if (message.type === 'CURRENT_LOCATION_REQUEST' && isRecord(message.payload) && isLocationEnvelope(message.payload)
-      && message.payload.consentAccepted === true && message.payload.consentVersion === CURRENT_AREA_CONSENT_VERSION && message.payload.purpose === 'GROUP_NEARBY') {
-      return { type: 'CURRENT_LOCATION_REQUEST', payload: { requestId: message.payload.requestId as string, sessionId: message.payload.sessionId as string,
-        consentAccepted: true, consentVersion: CURRENT_AREA_CONSENT_VERSION, purpose: 'GROUP_NEARBY' } };
+    if (message.type === 'CURRENT_LOCATION_REQUEST' && isRecord(message.payload) && isLocationEnvelope(message.payload)) {
+      const { requestId, sessionId, consentAccepted, consentVersion, purpose } = message.payload;
+      if (consentAccepted !== true || typeof consentVersion !== 'string' || !matchesNativeLocationConsent(purpose, consentVersion)) return null;
+      return { type: 'CURRENT_LOCATION_REQUEST', payload: { requestId: requestId as string, sessionId: sessionId as string,
+        consentAccepted, consentVersion, purpose } };
     }
     if (message.type === 'CURRENT_LOCATION_CANCEL' && isRecord(message.payload) && isLocationEnvelope(message.payload)) {
       return { type: 'CURRENT_LOCATION_CANCEL', payload: { requestId: message.payload.requestId as string, sessionId: message.payload.sessionId as string } };

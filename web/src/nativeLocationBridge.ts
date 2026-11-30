@@ -1,16 +1,20 @@
-import { CURRENT_AREA_CONSENT_VERSION, parseNativeToWebMessage, type NativeLocationCoordinates, type NativeLocationErrorCode } from '../../shared/hybridBridge.ts';
+import { ROUTE_DIRECTIONS_CONSENT_VERSION, matchesNativeLocationConsent, parseNativeToWebMessage, type NativeLocationCoordinates, type NativeLocationErrorCode, type NativeLocationPurpose } from '../../shared/hybridBridge.ts';
 
 declare global {
   interface Window {
     /** Set only in the trusted shell's main document; not persisted between documents. */
-    __SPOTLOG_LOCATION_BRIDGE__?: { version: 1; sessionId: string };
+    __SPOTLOG_LOCATION_BRIDGE__?: { version: 1; sessionId: string; routeDirections?: string };
   }
 }
 
 const capability = () => typeof window !== 'undefined' && window === window.top && typeof window.ReactNativeWebView?.postMessage === 'function'
   && window.__SPOTLOG_LOCATION_BRIDGE__?.version === 1 && /^[a-zA-Z0-9_-]{16,100}$/.test(window.__SPOTLOG_LOCATION_BRIDGE__.sessionId)
   ? window.__SPOTLOG_LOCATION_BRIDGE__ : undefined;
-export const isNativeCurrentLocationAvailable = () => Boolean(capability());
+export function isNativeCurrentLocationAvailable(purpose: NativeLocationPurpose = 'GROUP_NEARBY') {
+  const bridge = capability();
+  return Boolean(bridge && (purpose === 'GROUP_NEARBY'
+    || (purpose === 'ROUTE_DIRECTIONS' && bridge.routeDirections === ROUTE_DIRECTIONS_CONSENT_VERSION)));
+}
 
 export class NativeCurrentLocationError extends Error {
   readonly code: NativeLocationErrorCode;
@@ -18,9 +22,12 @@ export class NativeCurrentLocationError extends Error {
 }
 
 /** A response is accepted only for this main document, session and request. It is never stored. */
-export function requestNativeCurrentPosition(options: { signal: AbortSignal; consent: { accepted: true; version: string; purpose: 'GROUP_NEARBY' } }): Promise<NativeLocationCoordinates> {
+export function requestNativeCurrentPosition(options: { signal: AbortSignal; consent: { accepted: true; version: string; purpose: NativeLocationPurpose } }): Promise<NativeLocationCoordinates> {
   const bridge = capability();
-  if (!bridge || options.consent.accepted !== true || options.consent.version !== CURRENT_AREA_CONSENT_VERSION || options.consent.purpose !== 'GROUP_NEARBY') return Promise.reject(new NativeCurrentLocationError('UNAVAILABLE'));
+  const { accepted, version, purpose } = options.consent;
+  if (!bridge || accepted !== true || !matchesNativeLocationConsent(purpose, version) || !isNativeCurrentLocationAvailable(purpose)) {
+    return Promise.reject(new NativeCurrentLocationError('UNAVAILABLE'));
+  }
   const requestId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
     ? crypto.randomUUID() : `location_${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`;
   return new Promise((resolve, reject) => {

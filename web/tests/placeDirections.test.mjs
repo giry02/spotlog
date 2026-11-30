@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { googleDirectionsUrl, kakaoDirectionsUrl, naverDirectionsUrl } from '../src/placeDirections.ts';
+import { googleDirectionsUrl, googleTransitEmbedUrl, kakaoDirectionsUrl, naverDirectionsUrl, placeDirectionsEndpoint } from '../src/placeDirections.ts';
 
 test('Google directions request the selected mode and let Maps resolve the starting location', () => {
   const place = { name: '부산 가족여행', address: '부산 동구', lat: 35.1151, lng: 129.0415 };
@@ -62,4 +62,27 @@ test('Kakao directions use the official mode link and only verified coordinate e
   assert.equal(kakaoDirectionsUrl(destination, 'driving', { ...origin, locationVerified: false }), null);
   assert.equal(kakaoDirectionsUrl({ ...destination, lat: 91 }, 'driving', origin), null);
   assert.equal(kakaoDirectionsUrl({ ...destination, name: ' ' }, 'driving', origin), null);
+});
+
+test('in-app transit includes the measured origin and updates the destination', () => {
+  const origin = { lat: 35.16, lng: 129.15 };
+  const first = new URL(googleTransitEmbedUrl('restricted-test-key', origin, { name: '해변', lat: 35.17, lng: 129.16 }));
+  const second = new URL(googleTransitEmbedUrl('restricted-test-key', origin, { name: '카페', lat: 35.18, lng: 129.17 }));
+  assert.equal(first.pathname, '/maps/embed/v1/directions');
+  assert.equal(first.searchParams.get('mode'), 'transit');
+  assert.equal(first.searchParams.get('origin'), '35.16,129.15');
+  assert.equal(second.searchParams.get('origin'), first.searchParams.get('origin'));
+  assert.equal(first.searchParams.get('destination'), '35.17,129.16');
+  assert.equal(second.searchParams.get('destination'), '35.18,129.17');
+});
+
+test('GPS may go to an HTTPS directions gateway or the loopback development proxy', () => {
+  const origin = 'https://giry02.github.io';
+  const path = '/api/place-directions';
+  assert.equal(placeDirectionsEndpoint(`https://directions.example.test${path}`, origin).origin, 'https://directions.example.test');
+  assert.equal(placeDirectionsEndpoint(path, 'http://localhost:5173').pathname, path);
+  for (const value of [undefined, '//malicious.invalid/api/place-directions', 'http://directions.example.test/api/place-directions',
+    '/api/../elsewhere', 'https://example.test/api/place-directions?token=abc', 'https://user@example.test/api/place-directions']) {
+    assert.equal(placeDirectionsEndpoint(value, origin), null);
+  }
 });

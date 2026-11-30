@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
-import { CURRENT_AREA_CONSENT_VERSION, parseNativeToWebMessage, parseWebToNativeMessage } from '../../shared/hybridBridge.ts';
+import { CURRENT_AREA_CONSENT_VERSION, ROUTE_DIRECTIONS_CONSENT_VERSION, parseNativeToWebMessage, parseWebToNativeMessage } from '../../shared/hybridBridge.ts';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
@@ -48,7 +48,7 @@ function nativeFixture(overrides = {}) {
     '@react-native-async-storage/async-storage': { __esModule: true, default: storage }, 'expo-notifications': notifications, 'expo-location': location,
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     'react-native-webview': { __esModule: true, default: 'WebView' },
-    '../../shared/hybridBridge': { parseWebToNativeMessage },
+    '../../shared/hybridBridge': { ROUTE_DIRECTIONS_CONSENT_VERSION, parseWebToNativeMessage },
   };
   const module = { exports: {} };
   vm.runInNewContext(`(function(require, module, exports) { ${compiled}\n })`, { URL, Promise, setTimeout, clearTimeout, process: { env: {} }, __DEV__: overrides.dev ?? true })(
@@ -95,6 +95,21 @@ test('native location returns one fresh low-accuracy reading only to the request
   const result = locationResults(fixture)[0].payload;
   assert.equal(result.ok, true); assert.equal(result.coordinates.accuracy, 900);
   assert.equal('timestamp' in result || 'altitude' in result.coordinates, false);
+  assert.equal(fixture.stored.length, 0);
+});
+
+test('native shell advertises route support and uses a one-time reading after route consent', async () => {
+  const fixture = nativeFixture();
+  const window = {};
+  window.top = window;
+  vm.runInNewContext(fixture.web(fixture.tree).injectedJavaScriptBeforeContentLoaded, { window });
+  assert.equal(window.__SPOTLOG_LOCATION_BRIDGE__.routeDirections, ROUTE_DIRECTIONS_CONSENT_VERSION);
+  await fixture.send(locationRequest(fixture, { purpose: 'ROUTE_DIRECTIONS' }));
+  assert.equal(fixture.locationCalls.length, 0);
+  await fixture.send(locationRequest(fixture, { purpose: 'ROUTE_DIRECTIONS', consentVersion: ROUTE_DIRECTIONS_CONSENT_VERSION }));
+  assert.equal(fixture.locationCalls.filter(value => value?.position).length, 1);
+  assert.equal(locationResults(fixture).length, 1);
+  assert.equal(locationResults(fixture)[0].payload.ok, true);
   assert.equal(fixture.stored.length, 0);
 });
 
@@ -304,4 +319,16 @@ test('web preview subscriber receives native completion on either platform event
   window.dispatchEvent(message({ type: 'PREVIEW_NOTIFICATION_RESULT', payload: { sent: true } }));
   document.dispatchEvent(message({ type: 'PREVIEW_NOTIFICATION_RESULT', payload: { sent: true } }));
   assert.equal(results.length, 2);
+});
+
+test('Google directions may embed in the trusted app document without admitting external main frames', () => {
+  const fixture = nativeFixture({ platform: 'ios' });
+  const open = fixture.web(fixture.tree).onShouldStartLoadWithRequest;
+  const url = 'https://www.google.com/maps/embed/v1/directions?mode=transit';
+  const mainDocumentURL = 'http://localhost:5173/#travel';
+  assert.equal(open({ url, mainDocumentURL, isTopFrame: false }), true);
+  assert.equal(open({ url, mainDocumentURL: 'https://external.example/#travel', isTopFrame: false }), false);
+  assert.equal(open({ url: 'https://www.google.com/maps/dir/', mainDocumentURL, isTopFrame: false }), false);
+  assert.equal(open({ url, mainDocumentURL, isTopFrame: true }), false);
+  assert.deepEqual(fixture.opened, [url]);
 });

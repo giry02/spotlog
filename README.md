@@ -160,3 +160,19 @@ UI 작업 전 [전체 화면 디자인 가이드](./docs/STYLE_GUIDE.md)와 가�
 - 숙소와 업체는 가격·예약 상품이 아니라 여행일기 속 공유 가능한 장소로 다룹니다.
 - 공개 여행기 복사는 원본을 수정하지 않고 출처를 보존한 새 비공개 초안을 만듭니다.
 - 향후 예약 연결이 필요해질 때만 독립 API 어댑터로 HotelNGo를 선택 연동합니다.
+
+### In-app directions
+
+GitHub Pages reads these public Actions variables when it builds the mobile web app.
+
+| Variable | Value |
+| --- | --- |
+| `VITE_GOOGLE_MAPS_EMBED_KEY` | A Google Maps Platform key restricted to the Maps Embed API and the site referrer, such as `https://giry02.github.io/*` |
+| `VITE_KAKAO_MAP_JAVASCRIPT_KEY` | The Kakao Maps SDK JavaScript key, with `https://giry02.github.io` registered as a web domain |
+| `VITE_PLACE_DIRECTIONS_ENDPOINT` | The HTTPS address of the Spotlog Kakao gateway, ending in `/api/place-directions` |
+
+Run the gateway on a Node.js 22+ host with `node web/server/startPlaceDirections.mjs`. Activate Kakao Map for the walking API, and enable driving directions for the Kakao app. Set `SPOTLOG_KAKAO_REST_API_KEY` in the server's secret settings, `SPOTLOG_DIRECTIONS_ALLOWED_ORIGINS=https://giry02.github.io`, and `SPOTLOG_DIRECTIONS_HOST=0.0.0.0` when running behind the host's HTTPS proxy. The server uses the host's `PORT` or defaults to `8789`. Check `/healthz` before setting the public endpoint and rerunning the Pages deployment. Keep the REST key on the gateway. The gateway uses the socket IP for a per-minute limit, so deployments behind a shared reverse proxy should also apply client rate limits at the edge and tune the gateway limit to their shared quota.
+
+For local development, set `VITE_PLACE_DIRECTIONS_ENDPOINT=/api/place-directions` and `SPOTLOG_PLACE_DIRECTIONS_DEV_TARGET=http://127.0.0.1:8789` in `web/.env.local`. Add the exact Vite origin to the gateway and the browser key restrictions. On the installed app, directions use the updated foreground location bridge. GitHub Pages deployment does not update an installed package.
+
+[Google Maps Embed](https://developers.google.com/maps/documentation/embed/get-started) · [Kakao Maps SDK](https://apis.map.kakao.com/web/guide/) · [Kakao driving](https://developers.kakaomobility.com/guide/navi-api/directions.html) · [Kakao walking](https://developers.kakao.com/docs/en/kakaomap/rest-api#route-walk)
