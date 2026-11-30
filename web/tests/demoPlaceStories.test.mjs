@@ -40,3 +40,21 @@ test('advertising respects the kind and area, leaves ranked places untouched and
   assert.equal(selectDemoSponsoredPlace([hanok], [{ ...seaAndTree, personal: true }, shilla]), undefined);
   assert.equal(selectDemoSponsoredPlace([{ ...waveon, area: '서울 강남' }], catalogue), undefined);
 });
+
+test('each ranked demo place has its own short review summary and corresponding source reviews', () => {
+  const ranked = [
+    waveon, hanok,
+    place('catalog-busan-haemok', 'FOOD', '부산 해운대'),
+    place('busan-amso', 'FOOD', '부산 해운대'),
+    place('catalog-busan-geumsu', 'FOOD', '부산 해운대'),
+    place('busan-signiel', 'STAY', '부산 해운대'), shilla,
+    place('catalog-busan-park-hyatt', 'STAY', '부산 해운대'),
+  ];
+  const lines = ranked.map(venue => {
+    const review = getDemoPlaceReview(venue);
+    assert.ok(review.comments.length >= 3);
+    assert.ok(review.oneLine?.trim() && review.oneLine.length <= 90);
+    return review.oneLine;
+  });
+  assert.equal(new Set(lines).size, ranked.length);
+});

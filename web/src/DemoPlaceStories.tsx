@@ -1,9 +1,16 @@
 import { ChevronDown, ChevronRight, MapPin, MessageCircle, Star } from 'lucide-react';
+import { useId } from 'react';
 import type { Place } from './data';
 import { placeKindLabel } from './data';
 import { demoPlaceStoriesEnabled, getDemoPlaceReview } from './demoPlaceReviewData';
 import { resolvePlacePhotos } from './placePhotos';
 import './demo-place-stories.css';
+
+const demoSponsoredCopy: Readonly<Partial<Record<string, string>>> = {
+  'catalog-busan-sea-and-tree': '기장 바다를 바라보며 여유로운 커피 한 잔.',
+  'catalog-busan-pungwon-gogi': '해운대에서 함께 즐기는 고기 한 상.',
+  'catalog-busan-paradise': '해운대 해변 가까이에서 보내는 하룻밤.',
+};
 
 export function DemoPlaceRating({ place }: { place: Place }) {
   const review = demoPlaceStoriesEnabled && getDemoPlaceReview(place);
@@ -44,16 +51,22 @@ export function DemoPlaceReviewThread({ place }: { place: Place }) {
 }
 
 export function DemoSponsoredPlace({ place, onOpen }: { place: Place; onOpen: () => void }) {
+  const copyId = useId();
   if (!demoPlaceStoriesEnabled) return null;
   const photo = resolvePlacePhotos(place)[0];
+  const copy = demoSponsoredCopy[place.id] ?? `${place.area} 일정에 들러보세요.`;
   return <article className="demo-sponsored-place" aria-label={`광고 시연 예시 ${place.name}`}>
     <div className="demo-sponsored-place__labels"><span>광고</span><small>시연 예시</small></div>
-    <button type="button" className="demo-sponsored-place__open" aria-label={`광고 예시 ${place.name} 상세 보기`} onClick={onOpen}>
+    <button type="button" className="demo-sponsored-place__open" aria-label={`광고 예시 ${place.name} 상세 보기`} aria-describedby={copyId} onClick={onOpen}>
       <span className="demo-sponsored-place__photo" aria-hidden="true">
         <MapPin size={22}/>
         {photo && <img src={photo.image} alt="" loading="lazy" onError={event => { event.currentTarget.hidden = true; }}/>}
       </span>
-      <span className="demo-sponsored-place__title"><small>{placeKindLabel[place.kind]} · {place.area}</small><strong>{place.name}</strong></span>
+      <span className="demo-sponsored-place__title">
+        <small>{placeKindLabel[place.kind]} · {place.area}</small>
+        <strong>{place.name}</strong>
+        <span id={copyId} className="demo-sponsored-place__copy">{copy}</span>
+      </span>
       <ChevronRight size={17} aria-hidden="true"/>
     </button>
   </article>;

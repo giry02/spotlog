@@ -78,6 +78,34 @@
 .web-demo-venue-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .web-demo-venue-name { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
 .web-demo-venue-name > strong { font-size: 15px; line-height: 1.3; }
+.web-demo-venue-summary-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.web-demo-venue-summary {
+  grid-column: 1 / -1;
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  padding: 7px 4px 3px;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.web-demo-venue-summary__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
 .web-demo-venue-detail {
   display: grid;
   gap: 9px;

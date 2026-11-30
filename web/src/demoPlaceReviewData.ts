@@ -12,6 +12,7 @@ type DemoComment = {
 type DemoPlaceReview = {
   rating: number;
   reviewCount: number;
+  oneLine?: string;
   comments: ReadonlyArray<DemoComment>;
 };
 
@@ -204,11 +205,32 @@ const additionalComments: Readonly<Record<string, readonly DemoComment[]>> = {
   ],
 };
 
+// Precomputed from the sample comments above and the matching extra comments.
+const waveonOneLine = '바다를 보며 가족과 쉬기 좋고, 해운대와 한날에 들르면 이동 시간은 넉넉히 잡았대요.';
+const amsoOneLine = '가족끼리 고기 저녁을 먹기 좋았고, 메뉴와 식사 예산을 미리 맞춰 보라는 후기가 있어요.';
+const signielOneLine = '짐을 두고 가족과 해변을 오가기 편했고, 객실 인원과 침대 구성은 예약 전에 확인했대요.';
+const oneLineByPlace: Readonly<Record<string, string>> = {
+  'catalog-busan-waveon': waveonOneLine,
+  'busan-waveon': waveonOneLine,
+  'catalog-busan-hanok': '한옥에서 차를 마시며 가족과 조용히 이야기하기 좋았고, 사진도 여유 있게 찍었대요.',
+  'catalog-busan-haemok': '장어를 좋아하는 일행의 해운대 점심과 식사 뒤 해변 산책에 잘 맞았대요.',
+  'busan-amso': amsoOneLine,
+  'catalog-busan-amso': amsoOneLine,
+  'catalog-busan-geumsu': '해변을 보기 전 국물 있는 한 끼로 골랐고, 다음 장소까지 걷는 거리를 미리 살폈대요.',
+  'busan-signiel': signielOneLine,
+  'catalog-busan-signiel': signielOneLine,
+  'catalog-busan-shilla-stay': '해운대 일정을 한 권역에 묶기 좋았고, 날짜를 정한 뒤 객실 총액을 확인했대요.',
+  'catalog-busan-park-hyatt': '해변을 자주 오가는 일정에 맞춰 골랐고, 저녁 식사 뒤 돌아오는 길도 확인했대요.',
+};
+
 const reviews = new Map<string, DemoPlaceReview>();
 for (const { ids, comments } of examples) {
   const extra = additionalComments[ids[0]!];
   const review = summarize(extra ? [...comments, ...extra] : comments);
-  for (const id of ids) reviews.set(id, review);
+  for (const id of ids) {
+    const oneLine = oneLineByPlace[id];
+    reviews.set(id, oneLine ? { ...review, oneLine } : review);
+  }
 }
 
 const businessExamples: Partial<Record<Place['kind'], ReviewExample>> = {

@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react';
-import { ChevronRight, MapPin } from 'lucide-react';
+import { ChevronRight, MapPin, Sparkles } from 'lucide-react';
 import { BottomSheet } from './BottomSheet';
 import { DemoPlaceRating, DemoPlaceReviewThread, DemoSponsoredPlace } from './DemoPlaceStories';
 import { PhotoCredit } from './PublicTourismCredit';
@@ -83,12 +83,16 @@ function PlaceRankings({ places, ad, title }: { places: Place[]; ad?: Place; tit
         </select>
       </label>
     </div>
+    <p className="web-demo-venue-summary-note">AI 한줄평은 시연용 후기를 읽고 미리 정리한 문장이에요.</p>
     <div className="web-demo-venue-results" aria-label="장소 추천 결과">
       {ranked.map((place, index) => {
         const photo = resolvePlacePhotos(place)[0];
+        const oneLine = getDemoPlaceReview(place)?.oneLine;
+        const summaryId = 'demo-review-summary-' + place.id;
         return <Fragment key={place.id}>
           <article className="web-demo-venue-result">
-            <button type="button" onClick={() => setDetails({ place, sponsored: false })} aria-label={place.name + ' 상세 보기'}>
+            <button type="button" onClick={() => setDetails({ place, sponsored: false })} aria-label={place.name + ' 상세 보기'}
+              aria-describedby={oneLine ? summaryId : undefined}>
               <span className="web-demo-venue-rank" aria-label={'추천 ' + (index + 1) + '위'}>{index + 1}</span>
               <span className="web-demo-venue-photo" aria-hidden="true">
                 <MapPin size={20} />
@@ -99,6 +103,10 @@ function PlaceRankings({ places, ad, title }: { places: Place[]; ad?: Place; tit
                 <DemoPlaceRating place={place} />
               </span>
               <ChevronRight size={17} aria-hidden="true" />
+              {oneLine && <span id={summaryId} className="web-demo-venue-summary">
+                <span className="web-demo-venue-summary__label"><Sparkles size={14} aria-hidden="true" />AI 한줄평 · 시연</span>
+                {oneLine}
+              </span>}
             </button>
           </article>
           {index === 0 && sponsored && <DemoSponsoredPlace place={sponsored} onOpen={() => setDetails({ place: sponsored, sponsored: true })} />}
