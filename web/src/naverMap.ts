@@ -1,7 +1,7 @@
 /** Browser-safe Maps client ID only. REST/API HUB secrets never belong here. */
 export interface NaverPoint {}
 interface NaverMap { destroy():void; fitBounds(points:NaverPoint[], options:Record<string,number>):void; setCenter(point:NaverPoint):void; autoResize():void }
-interface NaverMarker { setMap(map:NaverMap|null):void }
+interface NaverMarker { setMap(map:NaverMap|null):void; setPosition(position:NaverPoint):void }
 export interface NaverMaps {
   Map:new(element:HTMLElement,options:Record<string,unknown>)=>NaverMap;
   LatLng:new(lat:number,lng:number)=>NaverPoint;

@@ -9,19 +9,36 @@ function hasVerifiedCoordinates(place: DirectionsPlace): place is DirectionsPlac
     && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat !== 0 || lng !== 0);
 }
 
-/** Google Maps chooses its current start location if the device makes it available. */
-export function googleDirectionsUrl(place: DirectionsPlace, mode?: GoogleTravelMode): string | null {
+function googlePlaceQuery(place: DirectionsPlace): string {
+  if (hasVerifiedCoordinates(place)) return `${place.lat},${place.lng}`;
   const name = place.name.trim();
-  const address = place.address?.trim();
-  const area = place.area?.trim();
-  const destination = hasVerifiedCoordinates(place)
-    ? `${place.lat},${place.lng}`
-    : [...new Set([name, address || area].filter(Boolean))].join(' ');
+  const locality = place.address?.trim() || place.area?.trim();
+  return [...new Set([name, locality].filter(Boolean))].join(' ');
+}
+
+/** Without an explicit origin, Google Maps chooses the start location if the device makes it available. */
+export function googleDirectionsUrl(place: DirectionsPlace, mode?: GoogleTravelMode, origin?: DirectionsPlace): string | null {
+  const destination = googlePlaceQuery(place);
   if (!destination) return null;
   const params = new URLSearchParams({ api: '1', destination });
+  if (origin) {
+    const start = googlePlaceQuery(origin);
+    if (!start) return null;
+    params.set('origin', start);
+  }
   if (mode) params.set('travelmode', mode);
   const url = `https://www.google.com/maps/dir/?${params}`;
   return url.length <= 2048 ? url : null;
+}
+
+const kakaoTravelModes: Record<GoogleTravelMode, string> = { driving: 'car', transit: 'traffic', walking: 'walk' };
+
+/** Kakao's public directions links preserve both endpoints and the selected travel mode. */
+export function kakaoDirectionsUrl(place: DirectionsPlace, mode: GoogleTravelMode, origin: DirectionsPlace): string | null {
+  if (!hasVerifiedCoordinates(place) || !hasVerifiedCoordinates(origin)) return null;
+  const startName = origin.name.trim(), endName = place.name.trim();
+  if (!startName || !endName) return null;
+  return `https://map.kakao.com/link/by/${kakaoTravelModes[mode]}/${encodeURIComponent(startName)},${origin.lat},${origin.lng}/${encodeURIComponent(endName)},${place.lat},${place.lng}`;
 }
 
 /** Open Naver's route form with this destination; leave origin/transport to the user. */

@@ -1,0 +1,16 @@
+.web-demo-routes { display:grid; gap:14px; min-width:0; }
+.web-demo-routes__nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.web-demo-routes__nav a { display:grid; place-items:center; min-height:44px; padding:6px; border:1px solid var(--line); border-radius:9px; color:var(--ink); background:var(--surface); font-size:13px; font-weight:650; text-decoration:none; }
+.web-demo-routes__nav a[aria-current] { border-color:var(--ink); color:white; background:var(--ink); }
+.web-demo-routes__origin,.web-demo-routes__quick { display:flex; align-items:center; gap:10px; min-width:0; padding:10px 12px; border-radius:10px; background:var(--surface-muted,#edede8); }
+.web-demo-routes__origin svg { flex:none; }
+.web-demo-routes__origin div { display:grid; gap:2px; }
+.web-demo-routes__origin small { color:var(--muted); font-size:12px; }
+.web-demo-routes__quick { justify-content:space-between; }
+.web-demo-routes__quick button { padding:8px 10px; }
+.web-demo-routes__days { display:grid; gap:10px; min-width:0; }
+.web-demo-routes__days h2 { margin:4px 0; font-size:17px; }
+.web-demo-routes__days .map-card { margin:0; }
+.web-demo-routes__days ol { display:grid; gap:6px; margin:0; padding-inline-start:26px; }
+.web-demo-routes .personal-trip { min-width:0; }
+.web-demo-routes .editor-topbar { position:static; }

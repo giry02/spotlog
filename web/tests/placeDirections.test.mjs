@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { googleDirectionsUrl, naverDirectionsUrl } from '../src/placeDirections.ts';
+import { googleDirectionsUrl, kakaoDirectionsUrl, naverDirectionsUrl } from '../src/placeDirections.ts';
 
 test('Google directions request the selected mode and let Maps resolve the starting location', () => {
   const place = { name: '부산 가족여행', address: '부산 동구', lat: 35.1151, lng: 129.0415 };
@@ -32,4 +32,34 @@ test('Text-only meeting points use their region and empty destinations have no a
   assert.equal(url.searchParams.get('destination'), '부산역 2번 출구 부산');
   assert.equal(googleDirectionsUrl({ name: ' ' }), null);
   assert.equal(googleDirectionsUrl({ name: '가'.repeat(300) }, 'driving'), null);
+});
+
+test('Google directions preserve an explicitly selected origin for each route mode', () => {
+  const origin = { name: '시연 출발지', lat: 37.5, lng: 126.9 };
+  const destination = { name: '목적지', lat: 37.6, lng: 127 };
+  for (const mode of ['walking', 'driving', 'transit']) {
+    const { searchParams } = new URL(googleDirectionsUrl(destination, mode, origin));
+    assert.equal(searchParams.get('origin'), '37.5,126.9');
+    assert.equal(searchParams.get('destination'), '37.6,127');
+    assert.equal(searchParams.get('travelmode'), mode);
+  }
+  const unverified = { name: '시연 출발지', address: '서울 성동구', lat: 1, lng: 2, locationVerified: false };
+  assert.equal(new URL(googleDirectionsUrl(destination, 'transit', unverified)).searchParams.get('origin'), '시연 출발지 서울 성동구');
+  assert.equal(googleDirectionsUrl(destination, 'transit', { name: ' ' }), null);
+  assert.equal(googleDirectionsUrl(destination, 'transit', { name: '가'.repeat(300) }), null);
+});
+
+test('Kakao directions use the official mode link and only verified coordinate endpoints', () => {
+  const origin = { name: ' 출발 / 입구 ', lat: 37.5, lng: 126.9 };
+  const destination = { name: '목적지 & 정문', lat: 37.6, lng: 127 };
+  for (const [mode, kakaoMode] of [['driving', 'car'], ['transit', 'traffic'], ['walking', 'walk']]) {
+    const url = new URL(kakaoDirectionsUrl(destination, mode, origin));
+    assert.equal(url.origin, 'https://map.kakao.com');
+    const parts = url.pathname.split('/');
+    assert.deepEqual(parts.slice(0, 4), ['', 'link', 'by', kakaoMode]);
+    assert.deepEqual(parts.slice(4).map(decodeURIComponent), ['출발 / 입구,37.5,126.9', '목적지 & 정문,37.6,127']);
+  }
+  assert.equal(kakaoDirectionsUrl(destination, 'driving', { ...origin, locationVerified: false }), null);
+  assert.equal(kakaoDirectionsUrl({ ...destination, lat: 91 }, 'driving', origin), null);
+  assert.equal(kakaoDirectionsUrl({ ...destination, name: ' ' }, 'driving', origin), null);
 });

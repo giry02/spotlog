@@ -40,11 +40,13 @@ jobs:
       - name: Build mobile web
         env:
           VITE_ACCOUNT_REVIEW_MODE: '1'
+          VITE_GOOGLE_MAPS_EMBED_KEY: ${{ vars.VITE_GOOGLE_MAPS_EMBED_KEY }}
         run: npm run web:build
 
       - name: Build browser rehearsal
         env:
           VITE_SPOTLOG_DEMO_PLACES: '1'
+          VITE_GOOGLE_MAPS_EMBED_KEY: ${{ vars.VITE_GOOGLE_MAPS_EMBED_KEY }}
         run: npm exec --workspace @spotlog/web -- vite build --config vite.rehearsal.config.ts
 
       - name: Include administrator manual

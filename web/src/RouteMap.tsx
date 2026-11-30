@@ -1,6 +1,6 @@
 import { useUiCopy } from './frontendCopy';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Map as MapIcon, MapPin, Footprints, Car, Check, Pencil } from 'lucide-react';
+import { Map as MapIcon, MapPin, Footprints, Car, Check, Pencil, Pause, Play } from 'lucide-react';
 import type { Place } from './data';
 import { hasLocation } from './tripPlan';
 import { distanceKm, makeEstimatedRoute, fetchRoadRoute,fetchServiceRoute, scheduleCheckForLeg, type RouteResult } from './routeData';
@@ -9,7 +9,9 @@ import { NaverRouteCanvas } from './NaverRouteCanvas';
 import { OfflineRouteMap } from './OfflineRouteMap';
 import type { PolicyBundle } from './accountPolicies';
 import { adjacentRouteLeg, routeWarnings, type RouteWarning } from './routeWarnings';
+import { createRouteMotion, playRouteMotion, type RouteCoordinate, type RouteMotion } from './routeMotion';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import './route-motion.css';
 import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 export default function RouteMap({ places, selectedVisitId, onSelectVisit, onResolveWarning, offline = false, locationPolicy }: { places: Place[]; selectedVisitId?: string; onSelectVisit?: (id: string) => void; onResolveWarning?: (warning: RouteWarning) => void; offline?: boolean; locationPolicy?: PolicyBundle }) {
   const copy=useUiCopy();
@@ -17,8 +19,10 @@ export default function RouteMap({ places, selectedVisitId, onSelectVisit, onRes
   const naverClientId=import.meta.env.VITE_NAVER_MAP_CLIENT_ID?.trim()??'';
   const routeEndpoint=import.meta.env.VITE_ROUTE_ENDPOINT?.trim()??'';
   const containerRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
   const routeKey = JSON.stringify(places.map(place=>[place.visitId,place.id,place.lat,place.lng,place.time,place.duration,place.locationVerified,place.name,place.move]));
   const mappablePlaces = useMemo(() => places.filter(hasLocation), [routeKey]);
+  const hasMap = mappablePlaces.length > 0;
   const markerNumbers=useMemo(()=>places.flatMap((p,index)=>hasLocation(p)?[index+1]:[]),[routeKey]);
   const selection = useRef({ selectedVisitId, onSelectVisit });
   selection.current = { selectedVisitId, onSelectVisit };
@@ -27,9 +31,17 @@ export default function RouteMap({ places, selectedVisitId, onSelectVisit, onRes
   const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
   const offlineMode = offline || !online;
   const estimatedRoute = useMemo(() => makeEstimatedRoute(mappablePlaces), [mappablePlaces]);
-  const [routeResult, setRouteResult] = useState<RouteResult>(estimatedRoute);
+  const [resolvedRoute, setResolvedRoute] = useState<{ base: RouteResult; result: RouteResult } | null>(null);
+  const routeResult = resolvedRoute?.base === estimatedRoute ? resolvedRoute.result : estimatedRoute;
   const [routeLoading, setRouteLoading] = useState(false);
   const [routeAttempt,setRouteAttempt]=useState(0);
+  const [playing, setPlaying] = useState(() => typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [visible, setVisible] = useState(false);
+  const running = playing && visible;
+  const motion = useMemo(() => routeLoading ? null : createRouteMotion(routeResult.coordinates, mappablePlaces.map((place): RouteCoordinate => [place.lng, place.lat]), routeResult.legs.map(leg => leg.distanceKm)), [mappablePlaces, routeLoading, routeResult]);
+  const currentRoute = useRef({ routeResult, motion, running });
+  currentRoute.current = { routeResult, motion, running };
+  const mapScene = useRef<{ draw: (result: RouteResult, motion: RouteMotion | null) => void; play: (value: boolean) => void } | null>(null);
 
   useEffect(() => {
     const connected = () => { setOnline(true); setMapError(false); };
@@ -39,25 +51,39 @@ export default function RouteMap({ places, selectedVisitId, onSelectVisit, onRes
   }, []);
 
   useEffect(() => {
-    setRouteResult(estimatedRoute);
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => { if (preference.matches) setPlaying(false); };
+    preference.addEventListener('change', update);
+    return () => preference.removeEventListener('change', update);
+  }, []);
+
+  useEffect(() => {
+    const element = cardRef.current?.querySelector('.route-map');
+    if (!element || offlineMode || mapError) return;
+    if (typeof IntersectionObserver !== 'function') { setVisible(true); return; }
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [offlineMode, mapError, hasMap]);
+
+  useEffect(() => {
+    setResolvedRoute(null);
     if (offlineMode || mapError || mappablePlaces.length < 2 || naverClientId&&!routeEndpoint) {
       setRouteLoading(false);
       return;
     }
     const controller = new AbortController();
     setRouteLoading(true);
-    const timeout=window.setTimeout(()=>{controller.abort();setRouteResult(estimatedRoute);setRouteLoading(false);},8000);
+    const timeout=window.setTimeout(()=>{controller.abort();setRouteLoading(false);},8000);
     void (routeEndpoint?fetchServiceRoute(routeEndpoint,mappablePlaces,controller.signal):fetchRoadRoute(mappablePlaces, controller.signal))
-      .then((result) => { if (!controller.signal.aborted) setRouteResult(result); })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted && !(error instanceof DOMException && error.name === 'AbortError')) setRouteResult(estimatedRoute);
-      })
+      .then((result) => { if (!controller.signal.aborted) setResolvedRoute({ base: estimatedRoute, result }); })
+      .catch(() => { /* The dashed visit-order line remains visible when routing fails. */ })
       .finally(() => {
         window.clearTimeout(timeout);
         if (!controller.signal.aborted) setRouteLoading(false);
       });
     return () => { window.clearTimeout(timeout);controller.abort(); };
-  }, [estimatedRoute, mappablePlaces,routeAttempt,offlineMode,mapError]);
+  }, [estimatedRoute, mappablePlaces,routeAttempt,offlineMode,mapError,naverClientId,routeEndpoint]);
 
   useEffect(() => {
     if (offlineMode || mapError || !containerRef.current || !mappablePlaces.length || naverClientId) return;
@@ -65,7 +91,7 @@ export default function RouteMap({ places, selectedVisitId, onSelectVisit, onRes
     markerNodes.current.clear();
     let disposed = false;
     let map: { remove: () => void } | null = null;
-    let animationFrame: number | null = null;
+    let stopPlayback = () => {};
     let routeOverlay: SVGSVGElement | null = null;
     let detachOverlayListeners: (() => void) | null = null;
     void import('maplibre-gl').then(({ AttributionControl, LngLatBounds, Map: MapLibreMap, Marker, setWorkerUrl }) => {
@@ -92,18 +118,16 @@ export default function RouteMap({ places, selectedVisitId, onSelectVisit, onRes
       map = instance;
       instance.on('error', () => { if (!disposed) setMapError(true); });
       instance.addControl(new AttributionControl({ compact: true }), 'bottom-right');
-      const bounds = new LngLatBounds();
-      routeResult.coordinates.forEach((coordinate) => {
-        if (Number.isFinite(coordinate[0]) && Number.isFinite(coordinate[1])) bounds.extend(coordinate);
-      });
+      const stopNodes: HTMLElement[] = [];
       mappablePlaces.forEach((place, index) => {
-        bounds.extend([place.lng, place.lat]);
-        const marker = document.createElement(onSelectVisit ? 'button' : 'div');
+        const marker = document.createElement(place.visitId && selection.current.onSelectVisit ? 'button' : 'div');
+        if (marker instanceof HTMLButtonElement) marker.type = 'button';
         marker.className = 'route-marker';
-        const number = places.findIndex(item => place.visitId ? item.visitId === place.visitId : item.id === place.id) + 1;
+        const number = markerNumbers[index];
         marker.textContent = String(number);
         marker.title = `${number}. ${place.name}`;
         marker.setAttribute('aria-label', `${number}. ${place.name}`);
+        stopNodes.push(marker);
         if (place.visitId) {
           markerNodes.current.set(place.visitId, marker);
           marker.dataset.selected = String(selection.current.selectedVisitId === place.visitId);
@@ -114,84 +138,92 @@ export default function RouteMap({ places, selectedVisitId, onSelectVisit, onRes
         const offset: [number, number] = closeToPrevious ? [15, -8] : closeToNext ? [-15, 8] : [0, 0];
         new Marker({ element: marker, anchor: 'center', offset }).setLngLat([place.lng, place.lat]).addTo(instance);
       });
-      instance.on('load', () => {
-        if (routeResult.coordinates.length > 1) {
-          instance.addSource('route', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: routeResult.coordinates } } });
-          instance.addLayer({ id: 'route-shadow', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#241f1c', 'line-width': 13, 'line-opacity': 0.16, 'line-blur': 2 } });
-          instance.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 10, 'line-opacity': 0.98 } });
-          instance.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff4f35', 'line-width': 5.5, 'line-opacity': 1 } });
+      const svgNamespace = 'http://www.w3.org/2000/svg';
+      const overlay = document.createElementNS(svgNamespace, 'svg');
+      routeOverlay = overlay;
+      overlay.classList.add('route-map-overlay');
+      overlay.setAttribute('aria-hidden', 'true');
+      const casing = document.createElementNS(svgNamespace, 'path');
+      casing.classList.add('route-overlay-casing');
+      const line = document.createElementNS(svgNamespace, 'path');
+      line.classList.add('route-overlay-line');
+      overlay.append(casing, line);
+      container.append(overlay);
+      let coordinates: RouteCoordinate[] = [];
+      const updateRouteOverlay = () => {
+        const path = coordinates.length > 1 ? coordinates.map((coordinate, index) => {
+          const point = instance.project(coordinate);
+          return `${index ? 'L' : 'M'}${point.x.toFixed(1)},${point.y.toFixed(1)}`;
+        }).join(' ') : '';
+        casing.setAttribute('d', path);
+        line.setAttribute('d', path);
+      };
+      instance.on('move', updateRouteOverlay);
+      instance.on('resize', updateRouteOverlay);
+      detachOverlayListeners = () => {
+        instance.off('move', updateRouteOverlay);
+        instance.off('resize', updateRouteOverlay);
+      };
 
-          const route = routeResult.coordinates;
-          const svgNamespace = 'http://www.w3.org/2000/svg';
-          routeOverlay = document.createElementNS(svgNamespace, 'svg');
-          routeOverlay.classList.add('route-map-overlay');
-          routeOverlay.setAttribute('aria-hidden', 'true');
-          const overlayCasing = document.createElementNS(svgNamespace, 'path');
-          overlayCasing.classList.add('route-overlay-casing');
-          const overlayLine = document.createElementNS(svgNamespace, 'path');
-          overlayLine.classList.add('route-overlay-line');
-          routeOverlay.append(overlayCasing, overlayLine);
-          container.append(routeOverlay);
-          const updateRouteOverlay = () => {
-            const path = route.map((coordinate, index) => {
-              const point = instance.project(coordinate);
-              return `${index ? 'L' : 'M'}${point.x.toFixed(1)},${point.y.toFixed(1)}`;
-            }).join(' ');
-            overlayCasing.setAttribute('d', path);
-            overlayLine.setAttribute('d', path);
-          };
-          instance.on('move', updateRouteOverlay);
-          instance.on('resize', updateRouteOverlay);
-          detachOverlayListeners = () => {
-            instance.off('move', updateRouteOverlay);
-            instance.off('resize', updateRouteOverlay);
-          };
-
-          const traveler = document.createElement('div');
-          traveler.className = 'route-traveler';
-          traveler.innerHTML = '<span>➜</span>';
-          traveler.setAttribute('aria-hidden', 'true');
-          const travelerMarker = new Marker({ element: traveler, anchor: 'center' }).setLngLat(route[0]).addTo(instance);
-          const segmentLengths = route.slice(1).map((coordinate, index) => {
-            const [fromLng, fromLat] = route[index];
-            const [toLng, toLat] = coordinate;
-            const latitudeScale = Math.cos(((fromLat + toLat) / 2) * Math.PI / 180);
-            return Math.hypot((toLng - fromLng) * latitudeScale, toLat - fromLat);
+      const traveler = document.createElement('div');
+      traveler.className = 'route-traveler';
+      traveler.setAttribute('aria-hidden', 'true');
+      const arrow = document.createElement('span');
+      arrow.textContent = '➜';
+      traveler.append(arrow);
+      const travelerMarker = new Marker({ element: traveler, anchor: 'center' });
+      let play = (_value: boolean) => {};
+      let activeStop: number | null = null;
+      const highlightStop = (index: number | null) => {
+        if (activeStop === index) return;
+        if (activeStop !== null) stopNodes[activeStop]?.removeAttribute('data-route-current');
+        if (index !== null) stopNodes[index]?.setAttribute('data-route-current', 'true');
+        activeStop = index;
+      };
+      stopPlayback = () => { play(false); travelerMarker.remove(); highlightStop(null); };
+      let fittedRoad = false;
+      let fittedRoute = false;
+      mapScene.current = {
+        draw(result, nextMotion) {
+          coordinates = result.coordinates;
+          container.dataset.routeSource = result.source;
+          const shouldFit = !fittedRoute || result.source === 'ROAD' && !fittedRoad;
+          if (shouldFit) {
+            const bounds = new LngLatBounds();
+            coordinates.forEach(coordinate => bounds.extend(coordinate));
+            mappablePlaces.forEach(place => bounds.extend([place.lng, place.lat]));
+            instance.fitBounds(bounds, { padding: 34, maxZoom: 13, duration: 0 });
+            fittedRoute = true;
+            fittedRoad ||= result.source === 'ROAD';
+          }
+          updateRouteOverlay();
+          stopPlayback();
+          if (!nextMotion) return;
+          travelerMarker.setLngLat(nextMotion.frameAt(0).coordinate).addTo(instance);
+          play = playRouteMotion(nextMotion, ({ coordinate, bearing, stopIndex }) => {
+            travelerMarker.setLngLat(coordinate);
+            arrow.style.transform = `rotate(${bearing}rad)`;
+            highlightStop(stopIndex);
           });
-          const totalLength = segmentLengths.reduce((sum, length) => sum + length, 0) || 1;
-          const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-          const startedAt = performance.now();
-          const animateTraveler = (now: number) => {
-            if (disposed) return;
-            let distanceAt = reduceMotion ? totalLength * 0.5 : (((now - startedAt) % 12000) / 12000) * totalLength;
-            let segmentIndex = 0;
-            while (segmentIndex < segmentLengths.length - 1 && distanceAt > segmentLengths[segmentIndex]) {
-              distanceAt -= segmentLengths[segmentIndex];
-              segmentIndex += 1;
-            }
-            const from = route[segmentIndex];
-            const to = route[segmentIndex + 1];
-            const ratio = Math.min(1, distanceAt / (segmentLengths[segmentIndex] || 1));
-            travelerMarker.setLngLat([from[0] + (to[0] - from[0]) * ratio, from[1] + (to[1] - from[1]) * ratio]);
-            const arrow = traveler.firstElementChild as HTMLElement | null;
-            if (arrow) arrow.style.transform = `rotate(${-Math.atan2(to[1] - from[1], to[0] - from[0])}rad)`;
-            if (!reduceMotion) animationFrame = requestAnimationFrame(animateTraveler);
-          };
-          animationFrame = requestAnimationFrame(animateTraveler);
-        }
-        instance.fitBounds(bounds, { padding: 34, maxZoom: 13, duration: 0 });
-        window.requestAnimationFrame(() => instance.triggerRepaint());
-      });
+          play(currentRoute.current.running);
+        },
+        play(value) { play(value); },
+      };
+      mapScene.current.draw(currentRoute.current.routeResult, currentRoute.current.motion);
     }).catch(() => { if (!disposed) setMapError(true); });
 
     return () => {
       disposed = true;
-      if (animationFrame !== null) cancelAnimationFrame(animationFrame);
+      mapScene.current = null;
+      stopPlayback();
       detachOverlayListeners?.();
       routeOverlay?.remove();
       map?.remove();
     };
-  }, [mappablePlaces, routeResult,offlineMode,mapError,naverClientId]);
+  }, [mappablePlaces, markerNumbers, offlineMode, mapError, naverClientId]);
+
+  useEffect(() => { mapScene.current?.draw(routeResult, motion); }, [routeResult, motion]);
+  useEffect(() => { mapScene.current?.play(running); }, [running]);
 
   useEffect(() => { markerNodes.current.forEach((node,id) => { node.dataset.selected = String(id === selectedVisitId); }); }, [selectedVisitId]);
 
@@ -206,7 +238,16 @@ export default function RouteMap({ places, selectedVisitId, onSelectVisit, onRes
   const scheduleChecks = routeResult.legs.filter(leg=>adjacentRouteLeg(places,leg.from,leg.to)).map(scheduleCheckForLeg).filter((check): check is NonNullable<typeof check> => check !== null);
   const conflictCount = scheduleChecks.filter((check) => check.margin < 0).length;
 
-  return <section className="map-card"><div className="map-label"><MapIcon size={15} /><span>DAY ROUTE</span><strong aria-live="polite">{routeStatus}</strong></div>{mappablePlaces.length ? naverClientId?<NaverRouteCanvas places={mappablePlaces} numbers={markerNumbers} coordinates={routeResult.coordinates} selectedVisitId={selectedVisitId} onSelectVisit={onSelectVisit} clientId={naverClientId} onUnavailable={() => setMapError(true)}/>:<div className="route-map" ref={containerRef} aria-label={en?'Trip map':copy("여행 지도")} /> : <div className="route-map-unavailable"><MapPin size={24} /><strong>{en?'No verified locations yet':copy("위치가 확인된 장소가 없어요")}</strong><span>{en?'Check the addresses to find these places on a map.':copy("주소를 확인한 뒤 지도에서 찾아볼 수 있어요.")}</span></div>}
+  return <section className="map-card" ref={cardRef}>
+    <div className="map-label"><MapIcon size={15} /><span>DAY ROUTE</span><strong aria-live="polite">{routeStatus}</strong></div>
+    {mappablePlaces.length ? naverClientId?<NaverRouteCanvas places={mappablePlaces} numbers={markerNumbers} coordinates={routeResult.coordinates} estimated={routeResult.source === 'ESTIMATE'} motion={motion} motionPlaying={running} selectedVisitId={selectedVisitId} onSelectVisit={onSelectVisit} clientId={naverClientId} onUnavailable={() => setMapError(true)}/>:<div className="route-map" ref={containerRef} aria-label={en?'Trip map':copy("여행 지도")} /> : <div className="route-map-unavailable"><MapPin size={24} /><strong>{en?'No verified locations yet':copy("위치가 확인된 장소가 없어요")}</strong><span>{en?'Check the addresses to find these places on a map.':copy("주소를 확인한 뒤 지도에서 찾아볼 수 있어요.")}</span></div>}
+    {motion && <div className="route-motion-controls">
+      <span>{routeResult.source === 'ROAD' ? (en ? 'Route preview' : '동선 미리보기') : (en ? 'Stop order · estimated' : '방문 순서 · 추정 동선')}</span>
+      <button type="button" onClick={() => setPlaying(value => !value)}>
+        {playing ? <Pause size={14} aria-hidden="true"/> : <Play size={14} aria-hidden="true"/>}
+        {playing ? (en ? 'Pause route' : '동선 일시정지') : (en ? 'Play route' : '동선 재생')}
+      </button>
+    </div>}
     {mappablePlaces.length < places.length && <p className="route-data-note">{copy("위치가 미확인인")}{' '}{places.length-mappablePlaces.length}{copy("곳은 지도에서 제외했어요.")}</p>}
     {routeResult.legs.length > 0 && <div className="route-leg-list">{routeResult.legs.map((leg) => {
       const schedule = adjacentRouteLeg(places,leg.from,leg.to)?scheduleCheckForLeg(leg):null;

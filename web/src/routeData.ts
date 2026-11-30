@@ -90,7 +90,7 @@ export function validateServiceRoute(value:unknown,places:Place[]):RouteResult {
   return {source:'ROAD',coordinates:value.coordinates,distanceKm:legs.reduce((n,p)=>n+p.distanceKm,0),minutes:legs.reduce((n,p)=>n+p.minutes,0),legs};
 }
 export async function fetchServiceRoute(endpoint:string,places:Place[],signal:AbortSignal):Promise<RouteResult>{
-  const value=await requestJson(endpoint,{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'DRIVE',visits:places.map(p=>({visitId:p.visitId??p.id,lat:p.lat,lng:p.lng}))})},8000);
+  const value=await requestJson(endpoint,{method:'POST',redirect:'error',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'DRIVE',visits:places.map(p=>({visitId:p.visitId??p.id,lat:p.lat,lng:p.lng}))})},8000);
   return validateServiceRoute(value,places);
 }
 
