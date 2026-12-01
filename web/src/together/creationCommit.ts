@@ -136,6 +136,7 @@ export function commitCreation(state: TogetherState, actorId: string, input: Cre
   const activity: TogetherActivity = { id, groupId, kind: input.brief.purpose === 'TRIP' ? 'TRIP' : 'MEETUP', title,
     date: input.brief.date, endDate: journey.days.at(-1)!.date, startTime: input.brief.startTime || undefined,
     meetingPoint: first ? `${first.name}${first.address ? ` · ${first.address}` : ''}` : '', description,
+    ...(first && input.brief.purpose !== 'TRIP' ? { venuePlaceId: first.id } : {}),
     status: 'PLANNED', leadId: actorId, editorIds: [], participants: {}, arrivedIds: [], revision: 1, journey };
   if (!target) state.groups.push({ id: groupId, name: title, kind, region: input.brief.region, introduction: '', cover: journey.cover,
     spaceType: 'ACTIVITY', visibility: 'PRIVATE', ownerId: actorId, memberIds: [actorId], managerIds: [],

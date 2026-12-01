@@ -182,7 +182,7 @@ test('a trip AI suggestion preserves the typed title and applies only the chosen
   const saved=[];
   const deps={
     '../PhotoPlaceCard':{getPlacePhotos:()=>[]},'../PublicTourismCredit':{PhotoCredit:'PhotoCredit'},
-    '../GoogleDirectionsButton':{__esModule:true,default:'GoogleDirectionsButton'},'./discovery':discovery,'./creationPlanner':creationPlanner,
+    '../GoogleDirectionsButton':{__esModule:true,default:'GoogleDirectionsButton'},'../community/AppointmentPlaceSearch':{__esModule:true,default:'AppointmentPlaceSearch'},'../homeDiscovery':homeDiscovery,'./discovery':discovery,'./creationPlanner':creationPlanner,
     './creationPreview':creationPreview,'./quickCreation':quickCreation,'./creationAiCandidates':creationAiCandidates,
     './GroupLocalityFields':{__esModule:true,default:'GroupLocalityFields'},'./groupRegions':groupRegions,
     '../planningAiService':{
@@ -205,4 +205,46 @@ test('a trip AI suggestion preserves the typed title and applies only the chosen
   assert.equal(saved[0].title,initialName);
   assert.equal(saved[0].days[0].placeIds[0],park.id);
   assert.equal(saved[0].days[1].placeIds[0],cafe.id);
+});
+
+test('the new appointment venue choices never pick for the user and save only the place they confirm', async () => {
+  const cafe = place('바다 카페');
+  const food = place('동백 식당','FOOD');
+  const privatePlace = { ...place('비공개 카페'), personal: true };
+  const deps = {
+    '../PhotoPlaceCard': { getPlacePhotos: () => [] }, '../PublicTourismCredit': { PhotoCredit: 'PhotoCredit' },
+    '../GoogleDirectionsButton': { __esModule: true, default: 'GoogleDirectionsButton' },
+    '../community/AppointmentPlaceSearch': { __esModule: true, default: 'AppointmentPlaceSearch' },
+    '../homeDiscovery': homeDiscovery, './discovery': discovery, './creationPlanner': creationPlanner,
+    './creationPreview': creationPreview, './quickCreation': quickCreation, './creationAiCandidates': creationAiCandidates,
+    './GroupLocalityFields': { __esModule: true, default: 'GroupLocalityFields' }, './groupRegions': groupRegions,
+    '../planningAiService': { configuredPlanningAiEndpoint, PLANNING_AI_CANDIDATE_LIMIT: 30 },
+  };
+  for (const method of ['장소 직접 선택', 'AI 장소 추천', '장소 없이 초안 만들기']) {
+    const saved = [];
+    const app = fixture('../src/together/CreationPlannerPanel.tsx', 'default', deps, {
+      places: [cafe, food, privatePlace], initial: { purpose: 'MEETUP', region: '부산', people: 4 },
+      initialPrompt: '부산 카페에서 만나기', onReview: (brief, plan) => { saved.push({ brief, plan }); return true; },
+    });
+    app.render();
+    app.control(method).props.onClick();
+    app.render();
+    assert.ok(app.find(node => text(node) === '장소 미정'));
+    assert.equal(saved.length, 0);
+    if (method === 'AI 장소 추천') {
+      const search = app.find(node => node.type === 'AppointmentPlaceSearch');
+      assert.equal(search.props.places.some(place => place.id === privatePlace.id), false);
+      assert.match(search.props.onSelect(privatePlace), /공개 장소/);
+      assert.equal(search.props.onSelect(cafe), null);
+    } else if (method === '장소 직접 선택') {
+      const choice = app.find(node => typeof node.type === 'function' && node.type.name === 'PlannerCandidate' && node.props.place.id === food.id);
+      assert.equal(choice.props.label, '이곳으로 정하기');
+      choice.props.onPick();
+    }
+    app.render();
+    app.control('약속 만들기').props.onClick();
+    await tick();
+    assert.equal(saved[0].brief.people, 4);
+    assert.deepEqual([...saved[0].plan.days[0].placeIds], method === 'AI 장소 추천' ? [cafe.id] : method === '장소 직접 선택' ? [food.id] : []);
+  }
 });

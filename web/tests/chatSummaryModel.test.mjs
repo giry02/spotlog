@@ -117,7 +117,7 @@ test('structured speaker references resolve to scoped source authors without exp
   assert.deepEqual(chatSummaryModelInput(input).schema.properties.sections.items.properties.items.items.properties.speaker.enum, ['', 'p1', 'p2']);
   for (const speaker of ['p1', 'p3', 'member-secret-b', 'p02']) {
     output.sections[1].items[0].speaker = speaker;
-    assert.throws(() => validateChatSummaryResult(input, output), /INVALID_MODEL_RESULT/);
+    assert.throws(() => validateChatSummaryResult(input, { ...output, sections: [output.sections[1]] }), /INVALID_MODEL_RESULT/);
   }
   output.sections[1].items[0].speaker = 'p2';
   input.sources[1].body = '삼각대를 누가 가져오나요?';
@@ -146,7 +146,16 @@ test('unsupported optional volunteering decoration is omitted without changing g
   assert.equal(result.sections[0].items[0].speakerId,'member-secret-a');
   assert.equal(result.sections[0].items[0].volunteered,undefined);
   output.sections[0].items[0].speaker='p2';
-  assert.throws(()=>validateChatSummaryResult(input,output),/INVALID_MODEL_RESULT/);
+  assert.throws(()=>validateChatSummaryResult(input,{...output,sections:[output.sections[0]]}),/INVALID_MODEL_RESULT/);
+});
+
+test('unmatched speaker rows are omitted while grounded siblings and sections remain', () => {
+  const input = normalizeChatSummaryRequest(request()), output = goodOutput();
+  output.sections[0].items.push({ text: '모델이 잘못 지목한 시간 제안', refs: [1], speaker: 'p2', volunteered: false });
+  output.sections.push({ kind: 'OTHER', items: [{ text: '모델이 잘못 지목한 안내', refs: [2], speaker: 'p1', volunteered: false }] });
+  assert.deepEqual(validateChatSummaryResult(input, output), validateChatSummaryResult(input, goodOutput()));
+  const invalid = { ...output, sections: output.sections.slice(2) };
+  assert.throws(() => validateChatSummaryResult(input, invalid), /INVALID_MODEL_RESULT/);
 });
 
 test('supported pseudonymous volunteering prose becomes scoped profile attribution, never a literal p label or first person',()=>{

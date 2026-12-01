@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
-import { ArrowRight, BookOpen, CalendarDays, ChevronRight, Clock3, MapPin, Plus, Trash2, Users, X } from 'lucide-react';
+import { useId, useState, type FormEvent } from 'react';
+import { ArrowRight, BookOpen, CalendarDays, ChevronRight, Clock3, MapPin, Plus, Sparkles, Trash2, Users, X } from 'lucide-react';
 import type { Journey, Place } from '../data';
+import { publicPlaceRegion } from '../homeDiscovery';
 import { ScreenHeader, ScreenTabs } from '../ScreenHeader';
 import { AppMenuButton } from '../AppMenu';
 import { BottomSheet } from '../BottomSheet';
@@ -8,6 +9,7 @@ import type { TogetherState, TogetherActivity } from '../together/model';
 import { validCalendarDay } from '../together/calendarPlans';
 import { appointmentRequests, memberAppointments, personalPlansForRange, type AppointmentInput, type AppointmentRange } from './platformModel';
 import { selectAppointmentPlace } from './appointmentPlaceSelection';
+import AppointmentPlaceSearch from './AppointmentPlaceSearch';
 import './platform-hubs.css';
 
 interface HubProps {
@@ -81,22 +83,33 @@ export function RecordsHub({ state, userId, plans, journals, onActivity, onPlan,
     </div></div>;
 }
 
-export function CreateAppointmentSheet({ places, initial, onChange, onClose, onCreate }: { places: Place[]; initial: AppointmentInput; onChange: (next: AppointmentInput) => void; onClose: () => void; onCreate: (input: AppointmentInput) => boolean }) {
+export function CreateAppointmentSheet({ places, recommendationPlaces = places, region, initial, onChange, onClose, onCreate }: { places: Place[]; recommendationPlaces?: ReadonlyArray<Place>; region?: string; initial: AppointmentInput; onChange: (next: AppointmentInput) => void; onClose: () => void; onCreate: (input: AppointmentInput) => boolean }) {
   const [error, setError] = useState('');
+  const [placeMode, setPlaceMode] = useState<'manual' | 'assistant' | null>(null);
+  const formId = useId();
   const update = (patch: Partial<AppointmentInput>) => { onChange({ ...initial, ...patch }); setError(''); };
   const additionalIds = [...new Set(initial.additionalPlaceIds ?? [])].filter(id => id !== initial.placeId);
+  const selectedPlace = places.find(place => place.id === initial.placeId) ?? recommendationPlaces.find(place => place.id === initial.placeId);
+  const selectedRegion = selectedPlace && !selectedPlace.personal ? publicPlaceRegion(selectedPlace, []) : '';
   const chooseMeetingPlace = (placeId: string) => {
-    const next = selectAppointmentPlace(initial, placeId, places);
+    const next = selectAppointmentPlace(initial, placeId, [...places, ...recommendationPlaces]);
     update({ ...next, ...(initial.additionalPlaceIds ? { additionalPlaceIds: additionalIds.filter(id => id !== next.placeId) } : {}) });
   };
   const submit = (event: FormEvent) => { event.preventDefault(); if (!initial.title.trim()) { setError('약속 이름을 적어 주세요.'); return; } if (!onCreate(initial)) setError('저장하지 못했어요. 입력 내용을 유지하고 있어요.'); };
-  return <BottomSheet title="약속 만들기" onClose={onClose}><form className="platform-create" onSubmit={submit}>
+  return <BottomSheet title="약속 만들기" onClose={onClose}><div className="platform-create"><form id={formId} className="platform-create" onSubmit={submit}>
     <label>무엇을 함께할까요?<input value={initial.title} maxLength={100} required autoFocus placeholder="금요일 저녁, 가족 나들이" onChange={event => update({ title: event.target.value })}/></label>
     <div className="platform-create-pair"><label>날짜 · 나중에 정해도 돼요<input type="date" value={initial.date} onChange={event => update({ date: event.target.value, ...(event.target.value ? {} : { startTime: '' }) })}/></label><label>시작 시간<input type="time" value={initial.startTime || ''} disabled={!initial.date} onChange={event => update({ startTime: event.target.value })}/></label></div>
     <label>누구와 만날까요?<select value={initial.kind || 'FRIENDS'} onChange={event => update({ kind: event.target.value as 'FRIENDS' | 'FAMILY' })}><option value="FRIENDS">친구·지인</option><option value="FAMILY">가족</option></select></label>
-    <details open={Boolean(initial.placeId || additionalIds.length)}><summary>장소·설명 추가</summary>
+    <section className="platform-create-extra" aria-label="만나는 장소">
+      <p className="platform-hint"><strong>만나는 장소</strong> · {selectedPlace?.name || '미정'}</p>
+      <div className="platform-create-pair platform-create-place-actions" role="group" aria-label="만나는 장소 정하기">
+        <button type="button" aria-expanded={placeMode === 'manual'} onClick={() => setPlaceMode(mode => mode === 'manual' ? null : 'manual')}><MapPin size={16} aria-hidden="true"/>장소 직접 선택</button>
+        <button type="button" aria-expanded={placeMode === 'assistant'} onClick={() => setPlaceMode(mode => mode === 'assistant' ? null : 'assistant')}><Sparkles size={16} aria-hidden="true"/>AI 장소 추천</button>
+      </div>
+      {placeMode === 'manual' && <label>보관함에서 장소 선택<select value={initial.placeId || ''} onChange={event => chooseMeetingPlace(event.target.value)}><option value="">나중에 함께 정하기</option>{selectedPlace && !places.some(place => place.id === selectedPlace.id) && <option value={selectedPlace.id}>{selectedPlace.name} · {selectedPlace.area}</option>}{places.map(place => <option key={place.id} value={place.id}>{place.name} · {place.area}</option>)}</select></label>}
+    </section>
+    <details open={Boolean(additionalIds.length)}><summary>추가 방문 장소·설명</summary>
       <div className="platform-create-extra">
-        <label>만나는 장소<select value={initial.placeId || ''} onChange={event => chooseMeetingPlace(event.target.value)}><option value="">나중에 함께 정하기</option>{places.map(place => <option key={place.id} value={place.id}>{place.name} · {place.area}</option>)}</select></label>
         {additionalIds.length > 0 && <section className="platform-create-visits" aria-label="추가 방문 장소">
           <p>추가 방문 장소</p>
           <ul>{additionalIds.map(id => {
@@ -108,6 +121,9 @@ export function CreateAppointmentSheet({ places, initial, onChange, onClose, onC
         <label>안내<textarea value={initial.description || ''} maxLength={2000} rows={3} onChange={event => update({ description: event.target.value })}/></label>
       </div>
     </details>
-    {error && <p className="platform-form-error" role="alert">{error}</p>}<p className="platform-hint">비공개 약속으로 만들고, 안내를 확인한 뒤 친구를 초대해요.</p><button type="submit" className="primary wide">약속 만들기</button>
-  </form></BottomSheet>;
+  </form>
+  {placeMode === 'assistant' && <AppointmentPlaceSearch places={recommendationPlaces} prompt={initial.title} region={selectedRegion && selectedRegion !== '지역 미정' ? selectedRegion : region} selectedId={selectedPlace?.id}
+    onSelect={place => { chooseMeetingPlace(place.id); setPlaceMode(null); return null; }}/>}
+  {error && <p className="platform-form-error" role="alert">{error}</p>}<p className="platform-hint">비공개 약속으로 만들고, 안내를 확인한 뒤 친구를 초대해요.</p><button type="submit" form={formId} className="primary wide">약속 만들기</button>
+  </div></BottomSheet>;
 }

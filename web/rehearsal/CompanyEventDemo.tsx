@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import ReceiptAttachmentField from '../src/ReceiptAttachmentField';
 import type { SettlementReceipt } from '../src/settlementModel';
+import { businessVenueExamples, businessVenueIssues, estimateBusinessVenue } from './businessVenueExamples';
+import { CompanyEventDigest, CompanyVenueChooser, type CompanyVenueChoice } from './CompanyEventPlanning';
 import './company-event-demo.css';
 
 interface VenueQuote {
@@ -32,6 +34,7 @@ interface Expense {
 interface Plan {
   conditions: Conditions;
   venue?: VenueQuote;
+  place?: CompanyVenueChoice;
   confirmed: boolean;
 }
 
@@ -61,6 +64,27 @@ function clock(minutes: number) {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
+function readConditions(form: HTMLFormElement): Conditions {
+  const values = new FormData(form);
+  return {
+    title: String(values.get('title')).trim(), date: String(values.get('date')),
+    attendees: Number(values.get('attendees')), unitBudget: Number(values.get('unitBudget')),
+    vegetarian: Number(values.get('vegetarian')), start: String(values.get('start')),
+    end: String(values.get('end')), indoor: values.has('indoor'),
+  };
+}
+
+function suggestedMealMinutes(conditions: Conditions) {
+  const start = toMinutes(conditions.start);
+  return start + Math.round((toMinutes(conditions.end) - start) * 0.62 / 5) * 5;
+}
+
+function venueSearch(conditions: Conditions) {
+  const validTime = toMinutes(conditions.end) - toMinutes(conditions.start) >= 30;
+  return { guests: conditions.attendees, budget: conditions.unitBudget, vegetarian: conditions.vegetarian > 0,
+    time: validTime ? clock(suggestedMealMinutes(conditions)) : '', indoor: conditions.indoor };
+}
+
 function hasMealTime(conditions: Conditions, minutes: number) {
   return minutes - toMinutes(conditions.start) >= 2 && minutes < toMinutes(conditions.end);
 }
@@ -78,16 +102,16 @@ function sameVenue(first: VenueQuote, second?: VenueQuote) {
     && first.time === second.time && first.guests === second.guests;
 }
 
-function itinerary({ conditions, venue }: Plan) {
+function itinerary({ conditions, venue, place }: Plan) {
   const start = toMinutes(conditions.start);
   const duration = toMinutes(conditions.end) - start;
   const visit = conditions.indoor ? '실내 미팅 및 주변 실내 방문' : '미팅 후 동백섬 해안 산책';
-  const meal = venue ? toMinutes(venue.time) : start + Math.round(duration * 0.62 / 5) * 5;
+  const meal = venue ? toMinutes(venue.time) : suggestedMealMinutes(conditions);
   const dinnerTime = clock(meal);
   const stops = [
     { time: conditions.start, title: '해운대역 집합', detail: '출구와 집합 시간을 참석자에게 안내합니다.' },
     { time: clock(Math.min(start + Math.round(duration * 0.15), meal - 1)), title: visit, detail: conditions.indoor ? '단체 이용 가능 시간을 확인합니다.' : '우천 시 해운대 실내 미팅으로 변경합니다.' },
-    { time: dinnerTime, title: venue?.name ?? '해운대 단체 식사', detail: conditions.vegetarian ? `채식 식사 ${conditions.vegetarian}인 준비를 업체에 확인합니다.` : '단체 좌석과 주문 마감 시간을 확인합니다.' },
+    { time: dinnerTime, title: venue?.name ?? place?.name ?? '해운대 단체 식사', detail: conditions.vegetarian ? `채식 식사 ${conditions.vegetarian}인 준비를 업체에 확인합니다.` : '단체 좌석과 주문 마감 시간을 확인합니다.' },
     { time: conditions.end, title: '행사 종료', detail: '귀가 동선을 안내합니다.' },
   ];
   return { stops, dinnerTime };
@@ -123,6 +147,8 @@ interface CompanyEventDemoProps {
 
 export default function CompanyEventDemo({ venue, onRequestQuote }: CompanyEventDemoProps) {
   const [conditions, setConditions] = useState(exampleConditions);
+  const [search, setSearch] = useState(() => venueSearch(conditions));
+  const [placeChoice, setPlaceChoice] = useState<CompanyVenueChoice>();
   const [plan, setPlan] = useState<Plan>();
   const [editing, setEditing] = useState(true);
   const [guest, setGuest] = useState(false);
@@ -140,8 +166,12 @@ export default function CompanyEventDemo({ venue, onRequestQuote }: CompanyEvent
   const budget = plan ? plan.conditions.attendees * plan.conditions.unitBudget : 0;
   const spent = expenses.reduce((total, expense) => total + expense.amount, 0);
   const balance = budget - spent;
-  const sampleExpenses = plan?.venue ? [exampleExpenses[0], {
-    ...exampleExpenses[1], title: `${plan.venue.name} 식사비`, amount: plan.venue.total,
+  const placeExample = businessVenueExamples.find(item => item.id === plan?.place?.venueId);
+  const mealExpense = plan?.venue ? { name: plan.venue.name, amount: plan.venue.total }
+    : plan && placeExample ? { name: placeExample.name, amount: estimateBusinessVenue(placeExample, plan.conditions.attendees) }
+      : undefined;
+  const sampleExpenses = mealExpense ? [exampleExpenses[0], {
+    ...exampleExpenses[1], title: `${mealExpense.name} 식사비`, amount: mealExpense.amount,
   }] : exampleExpenses;
   const { stops: schedule, dinnerTime } = plan ? itinerary(plan) : { stops: [], dinnerTime: '' };
   const newVenue = venue && !sameVenue(venue, plan?.venue) ? venue : undefined;
@@ -156,19 +186,20 @@ export default function CompanyEventDemo({ venue, onRequestQuote }: CompanyEvent
 
   function createPlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const values = new FormData(event.currentTarget);
-    const next: Conditions = {
-      title: String(values.get('title')).trim(), date: String(values.get('date')),
-      attendees: Number(values.get('attendees')), unitBudget: Number(values.get('unitBudget')),
-      vegetarian: Number(values.get('vegetarian')), start: String(values.get('start')),
-      end: String(values.get('end')), indoor: values.has('indoor'),
-    };
+    const next = readConditions(event.currentTarget);
     if (!next.title) { setError('행사 이름을 입력해 주세요.'); return; }
     if (next.vegetarian > next.attendees) { setError('채식 인원은 전체 인원보다 많을 수 없어요.'); return; }
     if (toMinutes(next.end) - toMinutes(next.start) < 30) { setError('종료는 시작보다 최소 30분 뒤로 설정해 주세요.'); return; }
+    const place = placeChoice?.name.trim() ? { ...placeChoice, name: placeChoice.name.trim() } : undefined;
+    const example = businessVenueExamples.find(item => item.id === place?.venueId);
+    if (place?.origin === 'recommended' && (!example || businessVenueIssues(example, venueSearch(next)).length > 0)) {
+      setError('선택한 추천 장소가 지금 조건과 맞지 않아요. 다른 장소를 선택하거나 선택을 취소해 주세요.');
+      return;
+    }
     const selected = plan ? plan.venue : venue;
     setConditions(next);
-    setPlan({ conditions: next, venue: selected && !quoteIssues(selected, next).length ? selected : undefined, confirmed: false });
+    const compatibleQuote = selected && !quoteIssues(selected, next).length && (!place || place.name === selected.name) ? selected : undefined;
+    setPlan({ conditions: next, venue: compatibleQuote, place, confirmed: false });
     setEditing(false);
     setGuest(false);
     setReportOpen(false);
@@ -193,8 +224,10 @@ export default function CompanyEventDemo({ venue, onRequestQuote }: CompanyEvent
         const field = form.elements.namedItem(key);
         if (field instanceof HTMLInputElement) field.value = String(value);
       }
+      setSearch(venueSearch(readConditions(form)));
     } else {
       setConditions({ ...conditions, ...fields });
+      setSearch(venueSearch({ ...conditions, ...fields }));
       setEditing(true);
     }
     setError('');
@@ -203,7 +236,7 @@ export default function CompanyEventDemo({ venue, onRequestQuote }: CompanyEvent
 
   function applyVenue() {
     if (!newVenue || !plan || venueIssues.length) return;
-    setPlan({ ...plan, venue: newVenue, confirmed: false });
+    setPlan({ ...plan, venue: newVenue, place: plan.place?.name === newVenue.name ? plan.place : undefined, confirmed: false });
     setGuest(false);
     setReportOpen(false);
     setNotice(`${newVenue.name}을 일정 초안에 반영했어요.`);
@@ -237,8 +270,9 @@ export default function CompanyEventDemo({ venue, onRequestQuote }: CompanyEvent
 
   return <div className="business-rehearsal company-event-demo">
     <p className="business-rehearsal__meta">입력한 조건에 정해진 규칙을 적용해 시연 일정을 만듭니다. 손님 안내를 미리 보고 영수증을 붙인 정산표를 만들어 보세요.</p>
+    <CompanyEventDigest/>
     {editing ? <section className="business-rehearsal__card" aria-label="행사 조건">
-      <form className="company-event-demo__form" ref={conditionForm} onSubmit={createPlan}>
+      <form className="company-event-demo__form" ref={conditionForm} onChange={event => setSearch(venueSearch(readConditions(event.currentTarget)))} onSubmit={createPlan}>
         <h2>행사 조건</h2>
         {newVenue && <div className="company-event-demo__quote">
           <p className="business-rehearsal__meta">가져온 견적 · {newVenue.name} · {newVenue.date} {newVenue.time} · {newVenue.guests}명</p>
@@ -254,6 +288,7 @@ export default function CompanyEventDemo({ venue, onRequestQuote }: CompanyEvent
           <label>채식 인원<input name="vegetarian" type="number" required min={0} max={300} defaultValue={conditions.vegetarian}/></label>
           <label className="company-event-demo__check"><input name="indoor" type="checkbox" defaultChecked={conditions.indoor}/>실내 일정 우선</label>
         </div>
+        <CompanyVenueChooser search={search} choice={placeChoice} onChange={(choice) => { setPlaceChoice(choice); setError(''); }}/>
         {error && <p className="business-rehearsal__status" role="alert">{error}</p>}
         <div className="business-rehearsal__actions">
           <button className="business-rehearsal__button" type="submit">일정 초안 만들기</button>
@@ -265,6 +300,7 @@ export default function CompanyEventDemo({ venue, onRequestQuote }: CompanyEvent
         <h2 ref={draftTitle} tabIndex={-1}>{plan.confirmed ? '확정 일정' : '일정 초안'}</h2>
         <p className="business-rehearsal__meta">{plan.conditions.title} · {plan.conditions.date} · {plan.conditions.attendees}명 · 총예산 {won(budget)}</p>
         {plan.venue && <p className="business-rehearsal__status">반영한 장소 견적 · {plan.venue.name} · {plan.venue.time} · {won(plan.venue.total)}</p>}
+        {!plan.venue && plan.place && <p className="business-rehearsal__status">{plan.place.origin === 'recommended' ? '시연 추천에서 선택' : '직접 선택'} · {plan.place.name}</p>}
         <ol className="company-event-demo__schedule">
           {schedule.map(stop => <li key={stop.time}><time dateTime={stop.time}>{stop.time}</time><div><strong>{stop.title}</strong><p>{stop.detail}</p></div></li>)}
         </ol>
@@ -278,7 +314,9 @@ export default function CompanyEventDemo({ venue, onRequestQuote }: CompanyEvent
         <div className="business-rehearsal__actions">
           {plan.confirmed ? <button className="business-rehearsal__button" type="button" onClick={() => setGuest(!guest)} aria-expanded={guest}>{guest ? '손님 안내 닫기' : '손님 화면 보기'}</button>
             : <button className="business-rehearsal__button" type="button" onClick={() => { setPlan({ ...plan, confirmed: true }); setNotice('일정을 확정했어요.'); }}>일정 확정</button>}
-          <button className="business-rehearsal__button business-rehearsal__button--secondary" type="button" onClick={() => { setEditing(true); setNotice(''); }}>조건 수정</button>
+          <button className="business-rehearsal__button business-rehearsal__button--secondary" type="button" onClick={() => {
+            setPlaceChoice(plan.place); setSearch(venueSearch(conditions)); setEditing(true); setNotice('');
+          }}>조건 수정</button>
           <a className="business-rehearsal__button business-rehearsal__button--secondary" href="#group-quotes" onClick={() => onRequestQuote?.({
             guests: plan.conditions.attendees, budget: plan.conditions.unitBudget, vegetarian: plan.conditions.vegetarian > 0,
             date: plan.conditions.date, time: dinnerTime,

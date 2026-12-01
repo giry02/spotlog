@@ -58,6 +58,7 @@ export function createStandaloneAppointment(state: TogetherState, actorId: strin
   const activity: TogetherActivity = { id: togetherId('activity'), groupId, kind: 'MEETUP', title,
     date: input.date, endDate: input.date, ...(input.startTime ? { startTime: input.startTime } : {}),
     meetingPoint: input.meetingPoint?.trim() || selected?.name || '', description: input.description?.trim() ?? '',
+    ...(selected ? { venuePlaceId: selected.id } : {}),
     status: 'PLANNED', leadId: actorId, editorIds: [], participants: {}, arrivedIds: [], revision: 1, ...(journey ? { journey } : {}) };
   state.groups.push(group);
   state.activities.push(activity);

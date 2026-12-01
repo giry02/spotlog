@@ -94,10 +94,25 @@ test('standalone restaurant meeting has an actor-only private backing space, emp
   assert.equal(backing.spaceType, 'ACTIVITY'); assert.equal(backing.visibility, 'PRIVATE');
   assert.equal(backing.promotionPublished, false); assert.deepEqual(backing.memberIds, ['me']); assert.deepEqual(backing.interestPlaceIds, ['food-a']);
   assert.deepEqual(created.participants, {}); assert.deepEqual(created.arrivedIds, []); assert.equal(created.revision, 1);
-  assert.equal(created.kind, 'MEETUP'); assert.match(created.meetingPoint, /food-a 지점/);
+  assert.equal(created.kind, 'MEETUP'); assert.match(created.meetingPoint, /food-a 지점/); assert.equal(created.venuePlaceId, 'food-a');
   assert.deepEqual(state.groups[0], oldGroup); assert.deepEqual(state.activities[0], oldActivity);
   const after = structuredClone(state); assert.deepEqual(commitCreation(state, 'me', input(), catalog), result); assert.deepEqual(state, after);
   assert.equal(isTogetherState(state), true);
+});
+
+test('an independent appointment saves a different venue after the first appointment while a stale replay remains atomic', () => {
+  const state = fixture();
+  const first = commitCreation(state, 'me', input(), catalog);
+  const secondPlan = plan(['food-b'], { title: '다음 식사' });
+  rejectedAtomically(state, () => commitCreation(state, 'me', input({ plan: secondPlan }), catalog));
+  const secondRequest = input({ requestId: 'create-two', plan: secondPlan });
+  const second = commitCreation(state, 'me', secondRequest, catalog);
+  assert.notEqual(first.id, second.id);
+  assert.equal(state.activities.find(item => item.id === first.id).venuePlaceId, 'food-a');
+  assert.equal(state.activities.find(item => item.id === second.id).venuePlaceId, 'food-b');
+  const after = structuredClone(state);
+  assert.deepEqual(commitCreation(state, 'me', secondRequest, catalog), second);
+  assert.deepEqual(state, after);
 });
 
 test('new group stays private and paused, creates no automatic appointment, invitation, application or RSVP', () => {

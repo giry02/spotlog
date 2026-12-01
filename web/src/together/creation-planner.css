@@ -39,6 +39,12 @@
 .creation-planner .cplan-purpose button { flex:1 1 calc(50% - 4px); padding-inline:8px; }
 .creation-planner .cplan-purpose button[aria-pressed=true] { background:var(--ink,#232321); color:#fff; border-color:var(--ink,#232321); }
 .cplan-two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.creation-planner .cplan-venue-actions { gap:8px; }
+.creation-planner .cplan-venue-actions button { min-width:0; padding-inline:6px; text-wrap:balance; }
+.creation-planner .cplan-venue-actions button[aria-expanded=true] { border-color:var(--ink); background:var(--soft); }
+.creation-planner .appointment-place-search > section { display:grid; gap:8px; }
+.creation-planner .appointment-place-search > section > button { justify-self:start; }
+.creation-planner .appointment-place-search .place-assistant__hint { margin:0 0 8px; }
 .cplan-note { color:var(--muted,#70706a); }
 .creation-planner details>summary { list-style:none; cursor:pointer; min-height:44px; display:flex; align-items:center; justify-content:space-between; gap:8px; padding-block:10px; font-size:14px; line-height:20px; font-weight:600; }
 .creation-planner details>summary::-webkit-details-marker { display:none; }

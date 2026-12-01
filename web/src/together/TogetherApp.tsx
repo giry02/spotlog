@@ -26,6 +26,7 @@ import ChatWorkspace from './ChatWorkspace';
 import { pageChatDraftMemory } from './chatDrafts';
 import ConversationSummary from './ConversationSummary';
 import { createChatSummaryMemory } from './summaryMemory';
+import { selectChatDigestMessages } from './chatDigest';
 import { createChatSearchMemory } from './chatSearch';
 import DiscoveryPicksPanel, { SavePublicActivityButton } from './DiscoveryPicksPanel';
 import CalendarPanel from './CalendarPanel';
@@ -112,7 +113,7 @@ import { generateScopedReviewDraft } from './reviewAiDraft';
 import GroupHomeDashboard from './GroupHomeDashboard';
 import { selectActivityWorkspace } from './activityWorkspace';
 import { resolveMyOwnRecordDestination } from '../community/myHubModel';
-import { ActivityPhaseHeading, ActivityRecordShelf, ActivityRecordActions } from './ActivityWorkspaceView';
+import { ActivityPhaseHeading, ActivityRecordShelf, ActivityRecordActions, ActivityConversationShortcut } from './ActivityWorkspaceView';
 import { selectAssignedTasks, toggleAssignedTask } from './assignedTasks';
 import { commitReviewPostWithExperiences } from './reviewPlaceExperience';
 import { groupDashboardRecordDestination, selectGroupHomeDashboard } from './groupHomeDashboardModel';
@@ -566,7 +567,10 @@ export default function TogetherApp({ repository: suppliedRepository, route, onN
     onGroupCreationRequestHandled?.(groupCreationRequest.id);
   }, [groupCreationRequest, uid, route]);
   useEffect(() => {
-    if (!isCreationPlannerRoute(route)) return;
+    if (!isCreationPlannerRoute(route)) {
+      setPreparedCreationRoute('');
+      return;
+    }
     setCreationInitial({ region: [discoveryFilters?.region, discoveryFilters?.district, discoveryFilters?.neighborhood].filter(Boolean).join(' ') });
     const remembered = pageCreationDraftMemory.read(uid, directDraftScope(route));
     setCreationRequestId(remembered?.requestId || togetherId('creation'));
@@ -684,7 +688,8 @@ export default function TogetherApp({ repository: suppliedRepository, route, onN
   };
   const creationPanel = (purpose?: 'TRIP' | 'GROUP', backToTripStart?: () => void) => {
     // A route/actor switch must initialize its own context before a child's draft callback can write.
-    if (isCreationPlannerRoute(route) && preparedCreationRoute !== JSON.stringify([uid, route])) return <p role="status">작성 화면을 준비하고 있어요.</p>;
+    if (isCreationPlannerRoute(route) && (preparedCreationRoute !== JSON.stringify([uid, route])
+        || workspaceIdentity.current.route !== route || workspaceIdentity.current.uid !== uid)) return <p role="status">작성 화면을 준비하고 있어요.</p>;
     const initial = purpose ? { ...creationInitial, purpose, ...(purpose === 'TRIP' ? { theme: 'TRAVEL' as const } : {}) } : creationInitial;
     const remembered = pageCreationDraftMemory.read(uid, currentCreationScope);
     return <CreationPlannerPanel key={`${uid}:${currentCreationScope}:${creationRequestId}`} places={places} initial={initial}
@@ -944,6 +949,18 @@ export default function TogetherApp({ repository: suppliedRepository, route, onN
     const participants = Object.entries(activity.participants).filter(([id, status]) => status === 'JOINED' && group.memberIds.includes(id) && !group.blockedMemberIds?.includes(id));
     const openRoute = () => sharedRouteSection.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     const openChat = () => { rememberChatOrigin(); nav(`activitychat-${activity.id}`); };
+    const hasSummarySources = (snapshot: typeof state) => selectChatDigestMessages({ state: snapshot, userId: uid, groupId: group.id, roomId }, { scope: 'latest' }).length > 0;
+    const openSummary = () => {
+      try {
+        if (!hasSummarySources(repository.getSnapshot())) return setToast('이 약속에 요약할 대화가 아직 없어요.');
+      } catch {
+        setToast('이 약속의 대화를 볼 수 있는지 다시 확인해 주세요.');
+        return;
+      }
+      const previous = summaryReturn?.userId === uid && summaryReturn.groupId === group.id && summaryReturn.roomId === roomId ? summaryReturn.form : undefined;
+      open('ai', previous || { scope: 'latest' });
+    };
+    const summaryShortcut = (activityTab === 'schedule' || activityTab === 'prep') && <ActivityConversationShortcut onOpen={hasSummarySources(state) ? openSummary : undefined}/>;
     const openRecords = (view: 'posts' | 'media' = 'posts') => { setBoardCategory('ALL'); setRecordView(view); changeActivityView('record'); };
     const openPhoto = (source: 'POST' | 'MEDIA', id: string) => openDashboardRecord(source, id);
     const arrival = () => mutate(draft => { const target = draft.activities.find(item => item.id === activity.id)!; if (!isMember(draft, uid, group.id) || target.status !== 'PLANNED' || target.participants[uid] !== 'JOINED' || draft.groups.find(item => item.id === group.id)?.archived || selectActivityWorkspace(draft, uid, group.id, activity.id)?.phase !== 'TODAY') throw new Error('참가하기로 한 약속 당일에 도착을 표시할 수 있어요.'); target.arrivedIds = target.arrivedIds.includes(uid) ? target.arrivedIds.filter(id => id !== uid) : [...target.arrivedIds, uid]; });
@@ -962,6 +979,7 @@ export default function TogetherApp({ repository: suppliedRepository, route, onN
     return <>{spaceChrome()}<div className="tg-pad tg-stack tg-activity-content" data-activity-phase={workspace.phase}>{joinWelcome()}{pinnedNotices()}
       {activityTab === 'schedule' && <>
         <ActivityPhaseHeading value={workspace} when={activityWhen(activity)} venue={activity.meetingPoint} onChat={openChat} onRoute={openRoute} onRecords={() => openRecords()} onChooseDate={canWriteRoom ? () => editor ? openActivitySettings() : open('planning', { tool: 'dates' }) : undefined}/>
+        {summaryShortcut}
         {before && rsvp}
         {workspace.phase === 'TODAY' && <div className="activity-day-presence"><span>{joined ? '나는 함께하기로 했어요' : '내 참가 상태를 확인해 주세요'}</span><button type="button" disabled={!active || !joined} onClick={arrival}>{activity.arrivedIds.includes(uid) ? '도착 취소' : '도착했어요'}</button></div>}
         {!before && workspace.phase !== 'TODAY' && records}
@@ -975,7 +993,7 @@ export default function TogetherApp({ repository: suppliedRepository, route, onN
         {(activity.description || activity.cover) && <details className="tg-activity-description"><summary>약속 소개<ChevronDown size={17}/></summary>{activity.cover && isSafeTogetherImageUrl(activity.cover) && <figure className="tg-appointment-cover"><img src={activity.cover} alt={activity.title}/><PhotoCredit image={activity.cover}/></figure>}{activity.description && <p>{activity.description}</p>}</details>}
         {group.temporaryRoom && <details className="activity-temporary-details"><summary>일회성 모임 · {temporaryRoomPurposeLabel(group.temporaryRoom.purpose)}<ChevronDown size={16}/></summary><div className="temporary-room-banner"><small>{group.archived ? '종료한 모임이에요. 보관한 기록과 업체 평가는 볼 수 있어요.' : group.temporaryRoom.expiresAt ? `자동 종료 ${new Date(group.temporaryRoom.expiresAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : '종료와 기록 보관 여부는 만든 사람이 선택해요.'}</small><div className="temporary-room-controls">{!group.archived && manager && <button type="button" onClick={() => open('invite')}>초대하기</button>}{manager && <button type="button" onClick={() => open('temporary-manage', { expectedRevision: String(activity.revision), disposition: 'ARCHIVE' })}>{group.archived ? '기록 관리' : '종료·기록'}</button>}<button type="button" aria-label="내 일회성 모임" onClick={() => nav('together-oneoff')}><ClipboardList size={18}/></button></div></div></details>}
       </>}
-      {activityTab === 'prep' && <><section className="activity-prep-priority"><h2>{canWriteRoom ? '내가 먼저 챙길 일' : '함께 준비했던 내용'}</h2><p>{!canWriteRoom ? `등록한 준비 ${workspace.tasks.length}개 중 미완료 ${workspace.pendingCount}개가 기록되어 있어요.` : workspace.ownPending.length ? `내 담당 ${workspace.ownPending.length}개가 남아 있어요.` : workspace.sharedPending.length ? `공동 준비 ${workspace.sharedPending.length}개를 확인해 주세요.` : workspace.pendingCount ? '내 준비는 끝났어요. 다른 멤버의 준비를 기다리고 있어요.' : workspace.tasks.length ? '등록한 준비를 모두 마쳤어요.' : '아직 등록한 준비물이 없어요.'}</p><small>{canWriteRoom ? '준비물과 담당 할 일을 확인하고, 아래에서 함께 정할 내용을 살펴보세요.' : '당시 준비 항목과 투표 결과를 확인할 수 있어요.'}</small></section>{prepScreen()}<details className="activity-prep-tools"><summary>대화에서 정하기·추가 도구<ChevronDown size={16}/></summary>{assistantEntry()}</details></>}
+      {activityTab === 'prep' && <>{summaryShortcut}<section className="activity-prep-priority"><h2>{canWriteRoom ? '내가 먼저 챙길 일' : '함께 준비했던 내용'}</h2><p>{!canWriteRoom ? `등록한 준비 ${workspace.tasks.length}개 중 미완료 ${workspace.pendingCount}개가 기록되어 있어요.` : workspace.ownPending.length ? `내 담당 ${workspace.ownPending.length}개가 남아 있어요.` : workspace.sharedPending.length ? `공동 준비 ${workspace.sharedPending.length}개를 확인해 주세요.` : workspace.pendingCount ? '내 준비는 끝났어요. 다른 멤버의 준비를 기다리고 있어요.' : workspace.tasks.length ? '등록한 준비를 모두 마쳤어요.' : '아직 등록한 준비물이 없어요.'}</p><small>{canWriteRoom ? '준비물과 담당 할 일을 확인하고, 아래에서 함께 정할 내용을 살펴보세요.' : '당시 준비 항목과 투표 결과를 확인할 수 있어요.'}</small></section>{prepScreen()}<details className="activity-prep-tools"><summary>대화에서 정하기·추가 도구<ChevronDown size={16}/></summary>{assistantEntry()}</details></>}
       {(activityTab === 'record' || activityTab === 'album') && <div className="activity-record-panel">{records}{!workspace.hasRecords && <p className="activity-record-intro">{workspace.phase === 'PAST' ? '함께한 사진과 짧은 후기로 이 약속의 기억을 모아요.' : '이 약속에 남긴 글·사진·여행기를 한곳에서 볼 수 있어요.'}</p>}<div className="tg-segments" role="group" aria-label="약속 기록 종류"><button type="button" aria-pressed={recordView === 'posts'} onClick={() => setRecordView('posts')}>글·후기</button><button type="button" aria-pressed={recordView === 'media'} onClick={() => setRecordView('media')}>사진·영상</button></div><ActivityRecordActions canWrite={!group.archived && activity.status !== 'CANCELLED'} canJournal={Boolean(activity.journey && onCreateJournal)} onPost={() => open('post', { category: 'REVIEW' })} onUpload={() => open('upload')} onJournal={startActivityJournal}/>{recordView === 'media' ? gallery(true, undefined, undefined, true) : postList(true, undefined, undefined, undefined, true)}</div>}
     </div></>;
   };
@@ -1472,7 +1490,7 @@ export default function TogetherApp({ repository: suppliedRepository, route, onN
       if (!group || !member) return denied();
       return <div className="tg-form">
         <div className="tg-ai-context"><small>선택한 채팅</small><strong>{group.name}{activity ? ` › ${activity.title}` : ' · 전체 채팅'}</strong></div>
-        <ConversationSummary key={`${uid}:${roomId}`} memory={summaryMemory} state={state} userId={uid} groupId={group.id} roomId={roomId} unreadAfter={summaryUnreadAfter} onSource={jumpToMessage} onCreateTask={canWriteRoom ? action => publishAssistantAction(action, true) : undefined} onDraftNotice={canApply ? draft => { rememberSummaryReturn(); open('notice', draft); } : undefined} onViewActivity={activity ? () => { rememberSummaryReturn(); setModal(null); nav(`activity-${activity.id}`); } : undefined}/>
+        <ConversationSummary key={`${uid}:${roomId}`} memory={summaryMemory} state={state} userId={uid} groupId={group.id} roomId={roomId} unreadAfter={summaryUnreadAfter} initialScope={form.scope === 'latest' ? 'latest' : undefined} onSource={jumpToMessage} onCreateTask={canWriteRoom ? action => publishAssistantAction(action, true) : undefined} onDraftNotice={canApply ? draft => { rememberSummaryReturn(); open('notice', draft); } : undefined} onViewActivity={activity ? () => { rememberSummaryReturn(); setModal(null); nav(`activity-${activity.id}`); } : undefined}/>
 
       </div>;
     }

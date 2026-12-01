@@ -9,6 +9,7 @@ const place={id:'food',kind:'FOOD',name:'음식점',area:'부산 수영구',addr
 test('standalone appointment is private, not a discoverable club, and creation does not RSVP',()=>{
  const state=createEmptyState('one','이름');const a=createStandaloneAppointment(state,'one',{title:'금요일 저녁',date:'2026-11-06',startTime:'19:00',placeId:'food'},[place]);
  assert.ok(isTogetherState(state));assert.equal(state.groups[0].spaceType,'ACTIVITY');assert.equal(isDiscoverableGroup(state.groups[0]),false);assert.deepEqual(a.participants,{});
+ assert.equal(a.venuePlaceId,'food');assert.equal(a.meetingPoint,'음식점');
  assert.equal(a.journey.days[0].places[0].note,'');assert.equal(a.journey.days[0].places[0].bookingFixed,false);assert.notEqual(a.journey.days[0].places[0].visitId,'old');assert.equal(a.journey.days[0].places[0].anchorVisitId,undefined);assert.equal(place.note,'개인 비밀 메모');
 });
 test('invalid dates, missing identities and stale place selections make no state changes',()=>{

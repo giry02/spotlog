@@ -13,6 +13,7 @@ export interface PlaceAssistantSelection {
   /** Actor/room or trip/DAY identity. A late completion cannot update another selection context. */
   scopeKey: string; contextLabel: string; label: string;
   selectedIds?: ReadonlyArray<string>;
+  reasonLabel?: string;
   actionLabel?: (place: Place) => string;
   onSelect: (place: Place) => string | null | Promise<string | null>;
 }
@@ -190,7 +191,8 @@ export default function PlaceAssistantSheet({ active, inline, places, references
               {onToggleSave && <button type="button" className="place-assistant__save" aria-label={`${place.name} ${saved ? '보관함에서 제거' : '보관함에 저장'}`} aria-pressed={saved} onClick={() => onToggleSave(place.id)}><Bookmark size={20} fill={saved ? 'currentColor' : 'none'}/></button>}
             </div>
             {row.matchedConditions.length > 0 && <div className="place-assistant__matches">{row.matchedConditions.slice(0, 4).map(term => <span key={term}><Check size={12}/>{term}</span>)}</div>}
-            <p className="place-assistant__reason">{row.matchedConditions.some(term => term !== interestKindLabels[place.kind]) ? row.reason : place.hook || place.description || row.reason}</p>
+            <p className="place-assistant__reason">{selection?.reasonLabel ? <><strong>{selection.reasonLabel} · </strong>{row.reason}</> : row.matchedConditions.some(term => term !== interestKindLabels[place.kind]) ? row.reason : place.hook || place.description || row.reason}</p>
+            {selection?.reasonLabel && (place.hook || place.description) && <p className="place-assistant__reason"><strong>장소 특징 · </strong>{place.hook || place.description}</p>}
             <div className="place-assistant__card-actions">{selectionAction(place)}<button type="button" aria-pressed={comparingPlace} onClick={() => toggleCompare(place.id)}>{comparingPlace ? <Check size={15}/> : <PlusCompare/>}{comparingPlace ? '비교에 담음' : '후보 비교'}</button></div>
           </li>; })}
         </ol>

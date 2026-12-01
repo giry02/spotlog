@@ -26,6 +26,12 @@ export function canReadChatDigest({ state, userId, groupId, roomId }: ChatDigest
   return state.activities.some(item => item.groupId === groupId && roomId === roomIdForActivity(item.id));
 }
 
+/** Exclude generated venue descriptions from both current and legacy place proposal cards. */
+export function isChatDigestOriginal(message: TogetherMessage): boolean {
+  return Boolean(message.id && message.body.trim()) && !message.deleted && message.entity === undefined
+    && message.placeProposal === undefined && !message.id.startsWith('place-proposal:');
+}
+
 export function chatDigestDayKey(instant: number): string { return new Date(instant + kstOffset).toISOString().slice(0, 10); }
 function dateStart(value: string | undefined): number {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return NaN;
@@ -65,7 +71,7 @@ export function selectChatDigestMessages(context: ChatDigestContext, filters: Ch
   context.state.messages.forEach(message => ids.set(message.id, (ids.get(message.id) ?? 0) + 1));
   const sources = context.state.messages.filter(message => {
     const instant = Date.parse(message.createdAt);
-    return message.roomId === context.roomId && !message.deleted && message.entity === undefined && Boolean(message.id && message.body.trim()) && ids.get(message.id) === 1
+    return message.roomId === context.roomId && isChatDigestOriginal(message) && ids.get(message.id) === 1
       && Number.isFinite(instant) && instant <= cutoff && instant < window.end
       && (window.strictStart ? instant > window.start : instant >= window.start)
       && (filters.authorId === undefined || message.authorId === filters.authorId);
@@ -103,7 +109,7 @@ export function projectChatDigest(context: ChatDigestContext, snapshot: ChatDige
   const sources = snapshot.sources.filter(source => {
     const matches = current.get(source.id);
     const message = matches?.length === 1 ? matches[0] : undefined;
-    return message && message.entity === undefined && !message.deleted && message.roomId === context.roomId && message.authorId === source.authorId
+    return message && isChatDigestOriginal(message) && message.roomId === context.roomId && message.authorId === source.authorId
       && message.body === source.body && message.createdAt === source.createdAt;
   });
   const capturedIds = new Set(snapshot.sources.map(source => source.id));

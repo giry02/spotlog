@@ -52,6 +52,22 @@ test('person purpose and existing date/unread filters narrow the actual transmit
   assert.throws(() => requestFor(context, { scope: 'date', from: '2026-11-10', to: '2026-11-09' }), /종료/);
 });
 
+test('place proposal cards do not block a valid AI request for the surrounding conversation', () => {
+  const context = fixture();
+  const body = '장소 제안 · 바다 식당\n음식점 · 부산';
+  context.state.messages.push(
+    { ...context.state.messages[0], id: 'place-proposal:legacy', body },
+    { ...context.state.messages[0], id: 'typed-place-card', body, placeProposal: { name: '바다 식당' } },
+    { ...context.state.messages[0], id: 'human-place-comment', body: '바다 식당을 후보로 볼까요?' },
+  );
+  const request = requestFor(context, { scope: 'latest' });
+  const expected = ['two', 'human-place-comment', 'one'];
+  assert.deepEqual(request.payload.sources.map(item => item.id), expected);
+  assert.deepEqual(new Set(normalizeChatSummaryRequest(request).sources.map(item => item.id)), new Set(expected));
+  context.state.messages.find(item => item.id === 'human-place-comment').placeProposal = { name: '바다 식당' };
+  assert.equal(projectChatAiRequest(context, request).available, false);
+});
+
 test('empty, over-limit and revoked selections are rejected rather than truncated or replaced by sample summaries', () => {
   const context = fixture();
   assert.throws(() => requestFor(context, { scope: 'all', authorId: 'nobody' }), /원문/);

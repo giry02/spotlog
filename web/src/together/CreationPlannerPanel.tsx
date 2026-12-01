@@ -4,6 +4,8 @@ import type { Place } from '../data';
 import { getPlacePhotos } from '../PhotoPlaceCard';
 import { PhotoCredit } from '../PublicTourismCredit';
 import GoogleDirectionsButton from '../GoogleDirectionsButton';
+import AppointmentPlaceSearch from '../community/AppointmentPlaceSearch';
+import { publicPlaceRegion } from '../homeDiscovery';
 import { configuredPlanningAiEndpoint, PLANNING_AI_CANDIDATE_LIMIT, requestGroupDraftAi, requestTripDraftAi } from '../planningAiService';
 import { topicOptions } from './discovery';
 import { creationBriefTopics, creationCatalogPlaces, creationCatalogRegions, interpretCreationPrompt, refreshCreationPlan, validateCreationBrief, validateCreationPlan, type CreationBrief, type CreationGroupDraft, type CreationPlan, type CreationPurpose } from './creationPlanner';
@@ -71,7 +73,8 @@ export default function CreationPlannerPanel({ places, initial, initialPrompt = 
   const [groupDraft, setGroupDraft] = useState<CreationGroupDraft | undefined>(restored?.groupDraft);
   const [activeDay, setActiveDay] = useState(1);
   const [pendingDays, setPendingDays] = useState<DayChange | null>(null);
-  const [picker, setPicker] = useState<{ day: number; replaceId?: string } | null>(null);
+  const [picker, setPicker] = useState<{ day: number; replaceId?: string; asVenue?: boolean } | null>(null);
+  const [venueAssistantOpen, setVenueAssistantOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [placeKind, setPlaceKind] = useState<Place['kind'] | 'ALL'>('ALL');
   const [error, setError] = useState(restored && !restored.ready ? `공개 자료나 조건이 바뀌었어요. ${restored.issues.join(' ')}` : '');
@@ -93,21 +96,25 @@ export default function CreationPlannerPanel({ places, initial, initialPrompt = 
   const currentPlaces = useRef(availablePlaces);
   currentPlaces.current = availablePlaces;
   const headingRef = useRef<HTMLDivElement>(null);
+  const appointmentPickerRef = useRef<HTMLElement>(null);
   const regionId = useId();
   const locked = busy || completed;
   const isGroup = brief.purpose === 'GROUP';
   const isTrip = brief.purpose === 'TRIP';
-  const startsWithAi = startWithAi && Boolean(prompt.trim());
+  const isAppointment = !isGroup && !isTrip;
+  const startsWithAi = !isAppointment && startWithAi && Boolean(prompt.trim());
   const draftActionLabel = isGroup
     ? startsWithAi ? 'AI로 모임 초안 만들기' : '모임 초안 자동으로 만들기'
     : isTrip
       ? startsWithAi ? 'AI로 여행 일정 짜기' : '여행 일정 자동으로 짜기'
-      : startsWithAi ? 'AI로 초안 만들기' : '초안 만들기';
+      : '장소 없이 초안 만들기';
   const regionOptions = useMemo(() => creationCatalogRegions(availablePlaces), [availablePlaces]);
   const catalog = useMemo(() => creationCatalogPlaces(brief, availablePlaces), [brief.region, availablePlaces]);
   const publicPlaces = useMemo(() => creationPreviewCatalog(availablePlaces), [availablePlaces]);
   const publicById = useMemo(() => new Map(publicPlaces.map(place => [place.id, place])), [publicPlaces]);
   const catalogById = new Map(catalog.map(place => [place.id, place]));
+  const appointmentLocality = isAppointment ? parseGroupLocality(brief.region) : null;
+  const venueId = plan?.days[0]?.placeIds[0] || '';
   const selectedTopics = creationBriefTopics(brief);
   const day = plan?.days.find(row => row.day === activeDay) ?? plan?.days[0];
   const issues = phase !== 'DRAFT' ? [] : isGroup
@@ -119,15 +126,34 @@ export default function CreationPlannerPanel({ places, initial, initialPrompt = 
   const invalidateModel = () => { cancelModel(); setSuggestion(null); setError(''); };
   useEffect(() => () => { requestRef.current?.abort(); requestRef.current = null; }, []);
   useEffect(() => { requestRef.current?.abort(); requestRef.current = null; setModelPending(false); setSuggestion(null); }, [availablePlaces]);
+  const appointmentPickerOpen = venueAssistantOpen || Boolean(picker?.asVenue);
+  useEffect(() => {
+    if (phase === 'DRAFT' && appointmentPickerOpen) appointmentPickerRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [appointmentPickerOpen, phase]);
 
-  const makeDraft = () => {
+  const makeDraft = (locationChoice = false) => {
     invalidateModel();
     const next = prepareQuickCreation({ purpose: brief.purpose, prompt, name: initialName, initial: context, preferPromptRegion: true }, availablePlaces);
+    if (locationChoice && next.plan) {
+      next.brief = { ...next.brief, locationUndecided: true };
+      next.plan = refreshCreationPlan(next.brief, { ...next.plan, placeIds: [], days: next.plan.days.map(row => ({ ...row, placeIds: [] })) }, availablePlaces);
+    }
     setBrief(next.brief); setPlan(next.plan); setGroupDraft(next.groupDraft);
-    setActiveDay(1); setPicker(null); setPendingDays(null); setModelApplied(false); setPhase('DRAFT');
+    setActiveDay(1); setPicker(null); setVenueAssistantOpen(false); setPendingDays(null); setModelApplied(false); setPhase('DRAFT');
     setError(next.issues.join(' '));
     headingRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
     return next;
+  };
+
+  const openAppointmentPlace = (mode: 'manual' | 'assistant') => {
+    if (phase === 'DRAFT' && (mode === 'manual' ? picker?.asVenue : venueAssistantOpen)) {
+      setPicker(null); setVenueAssistantOpen(false);
+      return;
+    }
+    if (phase === 'INPUT') makeDraft(true);
+    setSearch(''); setPlaceKind('ALL');
+    setPicker(mode === 'manual' ? { day: 1, asVenue: true } : null);
+    setVenueAssistantOpen(mode === 'assistant');
   };
 
   const updateBrief = (patch: Partial<CreationBrief>) => {
@@ -161,7 +187,7 @@ export default function CreationPlannerPanel({ places, initial, initialPrompt = 
     else nextBrief.dayCount = undefined;
     if (nextBrief.date) Object.assign(nextBrief, quickCreationStartDatePatch(nextBrief.purpose, nextBrief.date, count));
     updatePlan({ ...plan, days, placeIds: days.flatMap(row => row.placeIds) }, nextBrief);
-    setActiveDay(current => Math.min(current, count)); setPendingDays(null); setPicker(null);
+    setActiveDay(current => Math.min(current, count)); setPendingDays(null); setPicker(null); setVenueAssistantOpen(false);
   };
   const requestDays = (count: number, patch: Partial<CreationBrief> = {}) => {
     if (!plan || !validCount(count)) return;
@@ -210,8 +236,27 @@ export default function CreationPlannerPanel({ places, initial, initialPrompt = 
     const days = plan.days.map(row => ({ ...row, placeIds: [...row.placeIds.filter(value => value !== id), ...(row.day === target ? [id] : [])] }));
     updatePlan({ ...plan, days, placeIds: days.flatMap(row => row.placeIds) });
   };
+  const chooseAppointmentPlace = (place: Place): string | null => {
+    const firstDay = plan?.days[0];
+    const region = brief.region.trim() || publicPlaceRegion(place, []);
+    if (!plan || !firstDay || !creationCatalogPlaces({ region }, availablePlaces).some(item => item.id === place.id)) {
+      return '현재 지역의 공개 장소를 다시 선택해 주세요.';
+    }
+    const remaining = plan.placeIds.includes(place.id) ? firstDay.placeIds.filter(id => id !== place.id) : firstDay.placeIds.slice(1);
+    const days = plan.days.map((row, index) => ({ ...row, placeIds: index === 0 ? [place.id, ...remaining] : row.placeIds.filter(id => id !== place.id) }));
+    updatePlan({ ...plan, days, placeIds: days.flatMap(row => row.placeIds) }, { ...brief, region });
+    setPicker(null); setVenueAssistantOpen(false); setSearch('');
+    return null;
+  };
   const pickPlace = (id: string) => {
-    if (!plan || !picker || !catalogById.has(id) || plan.placeIds.includes(id)) return;
+    const place = catalogById.get(id);
+    if (!plan || !picker || !place) return;
+    if (picker.asVenue) {
+      const problem = chooseAppointmentPlace(place);
+      if (problem) setError(problem);
+      return;
+    }
+    if (plan.placeIds.includes(id)) return;
     if (!picker.replaceId && plan.placeIds.length >= 35) { setError('한 일정에는 장소를 35곳까지 담을 수 있어요.'); return; }
     const days = plan.days.map(row => row.day !== picker.day ? row : { ...row, placeIds: picker.replaceId ? row.placeIds.map(value => value === picker.replaceId ? id : value) : [...row.placeIds, id] });
     updatePlan({ ...plan, days, placeIds: days.flatMap(row => row.placeIds) }); setPicker(null); setSearch('');
@@ -298,9 +343,13 @@ export default function CreationPlannerPanel({ places, initial, initialPrompt = 
     finally { inFlight.current = false; setBusy(false); }
   };
 
-  const pickerPlaces = catalog.filter(place => !plan?.placeIds.includes(place.id) && (placeKind === 'ALL' || place.kind === placeKind) && (!search.trim() || `${place.name} ${place.address} ${place.area}`.toLowerCase().includes(search.trim().toLowerCase())));
+  const pickerPlaces = catalog.filter(place => (picker?.asVenue ? place.id !== venueId : !plan?.placeIds.includes(place.id)) && (placeKind === 'ALL' || place.kind === placeKind) && (!search.trim() || `${place.name} ${place.address} ${place.area}`.toLowerCase().includes(search.trim().toLowerCase())));
   const finalLabel = previewOnly ? '로그인하고 저장' : isGroup ? '모임 만들기' : submitLabel || (brief.purpose === 'TRIP' ? '여행 만들기' : '약속 만들기');
   const examples = isGroup ? ['주말에 함께 책 읽는 모임', '우리 가족', '동네 맛집 탐방 모임'] : brief.purpose === 'TRIP' ? ['가족과 2박 3일 여행, 음식점과 숙소도', '친구들과 당일 바다 여행'] : ['친구들과 저녁 식사', '주말에 산책하고 커피 한 잔', '회사 회식'];
+  const appointmentPlaceActions = <div className="cplan-two cplan-venue-actions" role="group" aria-label="만나는 장소 정하기">
+    <button type="button" aria-expanded={Boolean(picker?.asVenue)} onClick={() => openAppointmentPlace('manual')}><MapPin size={16} aria-hidden="true"/>장소 직접 선택</button>
+    <button type="button" aria-expanded={venueAssistantOpen} onClick={() => openAppointmentPlace('assistant')}><Sparkles size={16} aria-hidden="true"/>AI 장소 추천</button>
+  </div>;
 
   const placeSequence = (ids: string[]) => ids.map(id => publicById.get(id)?.name ?? '공개 정보 확인 필요').join(' → ') || '장소 미정';
   const aiTools = planningEndpoint && <details className="cplan-more cplan-ai" open={modelPending || Boolean(suggestion) || undefined}><summary><span><Sparkles size={17}/>AI로 더 다듬기 · 선택</span><ChevronDown size={17}/></summary><div className="cplan-stack"><p className="cplan-note">{isGroup ? '모임 소개와 첫 활동 아이디어를 제안받아요.' : '입력한 조건과 공개 장소로 방문 순서를 제안받아요.'} 지금 초안은 제안을 직접 적용할 때까지 유지돼요.</p><small>입력한 조건{isGroup ? '' : '과 공개 장소 후보'}만 AI 서버에 보내요.</small><button type="button" disabled={modelPending} onClick={() => void askModel()}><Sparkles size={17}/>{modelPending ? 'AI 제안 준비 중…' : isGroup ? 'AI 소개 제안받기' : 'AI 동선 제안받기'}</button>{modelPending && <button type="button" onClick={cancelModel}>AI 요청 취소</button>}
@@ -346,14 +395,12 @@ export default function CreationPlannerPanel({ places, initial, initialPrompt = 
           }}>{example}</button>)}</div>
         </details>
         <p className="cplan-note">{[brief.region ? `기본 지역 ${brief.region}` : '', '날짜와 장소는 나중에 정해도 돼요.'].filter(Boolean).join(' · ')}</p>
-        {planningEndpoint ? <label className="cplan-check"><input type="checkbox" checked={startWithAi} onChange={event => setStartWithAi(event.target.checked)}/><span>AI 제안 사용<small>{isGroup
+        {isAppointment ? appointmentPlaceActions : planningEndpoint ? <label className="cplan-check"><input type="checkbox" checked={startWithAi} onChange={event => setStartWithAi(event.target.checked)}/><span>AI 제안 사용<small>{isGroup
           ? '요청을 바탕으로 모임 이름과 소개를 제안해요.'
           : '요청과 등록 장소를 바탕으로 방문 순서를 제안해요.'} 저장 전에 고칠 수 있어요.</small></span></label>
           : <p className="cplan-note">{isGroup
             ? '요청에 맞춰 모임 이름과 소개 초안을 자동으로 채워요. 저장 전에 고칠 수 있어요.'
-            : isTrip
-              ? '지역과 조건에 맞는 등록 장소를 골라 날짜별 일정 초안을 만들어요. 저장 전에 고칠 수 있어요.'
-              : '문장에 적은 조건을 정리하고 등록 장소에서 후보를 찾아요.'}</p>}
+            : '지역과 조건에 맞는 등록 장소를 골라 날짜별 일정 초안을 만들어요. 저장 전에 고칠 수 있어요.'}</p>}
       </> : <>
         {(modelPending || suggestion) && aiTools}
         <section className="cplan-editor-section" aria-label={isGroup ? '모임 기본 정보' : '일정 기본 정보'}>
@@ -380,8 +427,14 @@ export default function CreationPlannerPanel({ places, initial, initialPrompt = 
           </div>}
         </section>
 
-        {!isGroup && plan && <section className="cplan-editor-section cplan-itinerary" aria-label="방문할 장소 편집">
+        {!isGroup && plan && <section ref={appointmentPickerRef} className="cplan-editor-section cplan-itinerary" aria-label="방문할 장소 편집">
           <div className="cplan-section-heading"><h4>{brief.purpose === 'TRIP' ? '우리 여행 동선' : '함께 갈 장소'}</h4><small>{plan.placeIds.length ? `${plan.placeIds.length}곳` : '장소 미정'}</small></div>
+          {isAppointment && <>
+            {venueId && <p className="cplan-note">만나는 장소 · <strong>{publicById.get(venueId)?.name || '공개 정보 확인 필요'}</strong></p>}
+            {appointmentPlaceActions}
+            {venueAssistantOpen && <AppointmentPlaceSearch key={brief.region} places={brief.region ? catalog : publicPlaces} prompt={brief.prompt}
+              region={appointmentLocality?.region || undefined} district={appointmentLocality?.district || undefined} selectedId={venueId} onSelect={chooseAppointmentPlace}/>}
+          </>}
           {plan.days.length > 1 && <div className="cplan-day-tabs" role="tablist" aria-label="여행 날짜">{plan.days.map(row => <button type="button" role="tab" aria-selected={row.day === (day?.day ?? 1)} key={row.day} onClick={() => { setActiveDay(row.day); setPicker(null); }}>DAY {row.day}<small>{row.placeIds.length}곳</small></button>)}</div>}
           {pendingDays && <div className="cplan-change-confirm" role="alert"><strong>{pendingDays.count}일로 줄이면 뒤쪽 DAY가 없어져요.</strong><p>담아 둔 장소는 DAY {pendingDays.count}로 모두 옮겨 보관할까요?</p><div><button type="button" onClick={() => setPendingDays(null)}>변경 취소</button><button type="button" onClick={() => applyDays(pendingDays)}>장소 옮기고 줄이기</button></div></div>}
           <div className="cplan-places">{day?.placeIds.length ? day.placeIds.map((id, index) => {
@@ -391,15 +444,15 @@ export default function CreationPlannerPanel({ places, initial, initialPrompt = 
               <details className="cplan-place-options"><summary aria-label={`${place.name} 편집`}>편집<ChevronDown size={15}/></summary><div><button type="button" onClick={() => { setPicker({ day: day.day, replaceId: id }); setSearch(''); }}>다른 장소</button>{plan.days.length > 1 && <label className="cplan-sr-only" htmlFor={`${regionId}-${id}`}>옮길 DAY</label>}{plan.days.length > 1 && <select id={`${regionId}-${id}`} aria-label={`${place.name} 옮길 DAY`} value={day.day} onChange={event => movePlace(id, Number(event.target.value))}>{plan.days.map(row => <option value={row.day} key={row.day}>DAY {row.day}</option>)}</select>}<button type="button" aria-label={`${place.name} 빼기`} onClick={() => removePlace(id)}><Trash2 size={16}/></button></div></details>
             </>}/> : <article key={id} className="cplan-invalid-place"><p>공개 정보가 바뀐 장소가 있어요. 다시 선택하거나 빼 주세요.</p><button type="button" onClick={() => removePlace(id)}>이 장소 빼기</button></article>;
           }) : <div className="cplan-empty"><MapPin size={24}/><strong>장소는 나중에 정해도 괜찮아요.</strong><p>음식점·카페·숙소를 담으면 방문 순서로 이어져요.</p></div>}</div>
-          <button type="button" className="cplan-add-place" onClick={() => { setPicker({ day: day?.day ?? 1 }); setSearch(''); }}><Plus size={17}/>장소 추가</button>
+          <button type="button" className="cplan-add-place" onClick={() => { setPicker({ day: day?.day ?? 1 }); setVenueAssistantOpen(false); setSearch(''); }}><Plus size={17}/>{isAppointment ? '방문 장소 더하기' : '장소 추가'}</button>
           {plan.placeIds.some(id => !catalogById.has(id)) && <div className="cplan-change-confirm"><p>지역이나 공개 정보가 바뀌었어요. 담은 장소를 유지한 채 확인 중이에요.</p><button type="button" onClick={clearPlaces}>담은 장소 비우고 장소 미정으로</button></div>}
           {picker && <section className="cplan-replace" aria-label="등록 장소 선택">
-            <div className="cplan-replace-head"><div><h4>{picker.replaceId ? '바꿀 장소' : '함께 갈 장소'}</h4><small>DAY {picker.day} · {brief.region || '활동 지역을 먼저 선택해 주세요.'}</small></div><button type="button" className="cplan-icon" aria-label="장소 선택 닫기" onClick={() => setPicker(null)}><X size={18}/></button></div>
-            {!brief.region && <label>찾아볼 지역<input list={regionId} value={brief.region} placeholder="예: 부산" onChange={event => updateBrief({ region: event.target.value })}/></label>}
+            <div className="cplan-replace-head"><div><h4>{picker.asVenue ? '만나는 장소 직접 선택' : picker.replaceId ? '바꿀 장소' : '함께 갈 장소'}</h4><small>{!picker.asVenue && `DAY ${picker.day} · `}{brief.region || '활동 지역을 먼저 선택해 주세요.'}</small></div><button type="button" className="cplan-icon" aria-label="장소 선택 닫기" onClick={() => setPicker(null)}><X size={18}/></button></div>
+            {(picker.asVenue || !brief.region) && <label>찾아볼 지역<input list={regionId} value={brief.region} maxLength={80} placeholder="예: 부산" onChange={event => updateBrief({ region: event.target.value })}/></label>}
             <div className="cplan-picker-search"><label>이름·주소 검색<input value={search} onChange={event => setSearch(event.target.value)} placeholder="장소 이름이나 주소"/></label><label>종류<select aria-label="담을 장소 종류" value={placeKind} onChange={event => setPlaceKind(event.target.value as Place['kind'] | 'ALL')}><option value="ALL">전체</option>{Object.entries(placeKinds).map(([id,label]) => <option key={id} value={id}>{label}</option>)}</select></label></div>
             {pickerPlaces.length ? <>
               <small>바로 담거나, 카드를 눌러 상세 정보를 확인하세요.</small>
-              <div className="cplan-catalog-list">{pickerPlaces.map(place => <PlannerCandidate key={place.id} place={place} label={picker.replaceId ? '바꾸기' : '담기'} onPick={() => pickPlace(place.id)}/>)}</div>
+              <div className="cplan-catalog-list">{pickerPlaces.map(place => <PlannerCandidate key={place.id} place={place} label={picker.asVenue ? '이곳으로 정하기' : picker.replaceId ? '바꾸기' : '담기'} onPick={() => pickPlace(place.id)}/>)}</div>
             </> : <div className="cplan-change-confirm">
               <p>{brief.region ? '조건에 맞는 등록 장소가 없어요.' : '지역을 정하면 등록 장소를 보여드려요.'}</p>
               {(search || placeKind !== 'ALL') && <button type="button" onClick={() => { setSearch(''); setPlaceKind('ALL'); }}>검색어·종류 지우기</button>}
@@ -431,7 +484,7 @@ export default function CreationPlannerPanel({ places, initial, initialPrompt = 
     {completed && <p className="cplan-success" role="status">저장했어요.</p>}
     <div className="cplan-actions cplan-quick-actions">
       {onCancel && <button type="button" disabled={locked} onClick={() => { cancelModel(); onCancel(); }}>{cancelLabel}</button>}
-      <button type="button" className="cplan-primary" disabled={locked || modelPending || Boolean(pendingDays)} onClick={() => { if (phase === 'INPUT') { const next = makeDraft(); if (startsWithAi) void askModel(next); } else void submit(); }}>{phase === 'INPUT' ? draftActionLabel : modelPending ? 'AI 제안 준비 중…' : completed ? '저장 완료' : busy ? '저장 중…' : finalLabel}{phase === 'DRAFT' && !busy && !completed && !modelPending && <Check size={17}/>}</button>
+      <button type="button" className="cplan-primary" disabled={locked || modelPending || Boolean(pendingDays)} onClick={() => { if (phase === 'INPUT') { const next = makeDraft(isAppointment); if (startsWithAi) void askModel(next); } else void submit(); }}>{phase === 'INPUT' ? draftActionLabel : modelPending ? 'AI 제안 준비 중…' : completed ? '저장 완료' : busy ? '저장 중…' : finalLabel}{phase === 'DRAFT' && !busy && !completed && !modelPending && <Check size={17}/>}</button>
     </div>
   </section>;
 }

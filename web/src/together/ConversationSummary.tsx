@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { memberName, type TogetherState } from './model';
-import { canReadChatDigest, chatDigestSelectionKey, createChatDigest, groupChatDigestSources, projectChatDigest, selectChatDigestMessages,
+import { canReadChatDigest, chatDigestSelectionKey, createChatDigest, groupChatDigestSources, isChatDigestOriginal, projectChatDigest, selectChatDigestMessages,
   type ChatDigestContext, type ChatDigestFilters, type ChatDigestScope, type ChatDigestSnapshot } from './chatDigest';
 import { chatAiSummaryPurposes, configuredChatAiEndpoint, createChatAiSummaryRequest, normalizeAiEndpoint, projectChatAiRequest, requestChatAiSummary,
   MAX_CHAT_AI_CHARACTERS, MAX_CHAT_AI_MESSAGES, type ChatAiSummaryPurpose, type ChatAiSummaryRequest, type ChatAiSummarySnapshot } from './chatAiSummary';
@@ -17,6 +17,7 @@ export interface ConversationSummaryProps {
   groupId: string;
   roomId: string;
   unreadAfter: string | undefined;
+  initialScope?: ChatDigestScope;
   onSource: (messageId: string) => void;
   /** A service URL only; credentials for an AI provider stay on the server. */
   aiEndpoint?: string;
@@ -40,7 +41,7 @@ export default function ConversationSummary(props: ConversationSummaryProps) {
   if (!canReadChatDigest(props)) return <section className="conversation-digest"><p role="status">이 대화를 볼 권한이 없어요.</p></section>;
   return <ConversationSummaryPanel key={JSON.stringify([props.userId, props.groupId, props.roomId])} {...props} />;
 }
-function ConversationSummaryPanel({ state, userId, groupId, roomId, unreadAfter, onSource, aiEndpoint, reviewAiFetch, onCreateTask, onViewActivity, onDraftNotice, memory }: ConversationSummaryProps) {
+function ConversationSummaryPanel({ state, userId, groupId, roomId, unreadAfter, initialScope = 'unread', onSource, aiEndpoint, reviewAiFetch, onCreateTask, onViewActivity, onDraftNotice, memory }: ConversationSummaryProps) {
   const labelId = useId();
   const root = useRef<HTMLElement>(null);
   const context: ChatDigestContext = { state, userId, groupId, roomId, unreadAfter };
@@ -53,7 +54,7 @@ function ConversationSummaryPanel({ state, userId, groupId, roomId, unreadAfter,
   try { connected = Boolean(normalizeAiEndpoint(aiEndpoint ?? configuredChatAiEndpoint())); } catch { /* The AI tab explains invalid configuration without blocking readable originals. */ }
   const [mode, setMode] = useState<'ai' | 'originals'>(() => restored.current?.mode || (connected ? 'ai' : 'originals'));
   const [purpose, setPurpose] = useState<ChatAiSummaryPurpose>(restored.current?.purpose || 'KEY_POINTS');
-  const [scope, setScope] = useState<ChatDigestScope>(restored.current?.filters.scope || 'unread');
+  const [scope, setScope] = useState<ChatDigestScope>(restored.current?.filters.scope || initialScope);
   const [target, setTarget] = useState<'all' | 'person'>(restored.current?.filters.authorId ? 'person' : 'all');
   const [personId, setPersonId] = useState(restored.current?.filters.authorId || '');
   const [from, setFrom] = useState(restored.current?.filters.from || '');
@@ -63,7 +64,7 @@ function ConversationSummaryPanel({ state, userId, groupId, roomId, unreadAfter,
   const [conditionsOpen, setConditionsOpen] = useState(restored.current?.conditionsOpen || false);
   const [error, setError] = useState('');
   const filters: ChatDigestFilters = { scope, authorId: target === 'person' ? personId : undefined, from, to };
-  const speakers = [...new Set(state.messages.filter(message => message.roomId === roomId && !message.deleted && message.entity === undefined && message.body.trim()).map(message => message.authorId))];
+  const speakers = [...new Set(state.messages.filter(message => message.roomId === roomId && isChatDigestOriginal(message)).map(message => message.authorId))];
   let selectedCount = 0, selectedCharacters = 0, selectionError = '';
   let selectedSources: ReturnType<typeof selectChatDigestMessages> = [];
   try {

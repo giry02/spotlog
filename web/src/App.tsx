@@ -1499,7 +1499,8 @@ function SpotlogApp() {
       showToast('선택했던 장소를 찾을 수 없어요. 다시 골라 주세요.');
       return false;
     }
-    const availablePlaces = [...new Map([...savedPlaces, ...selected].map(place => [place.id, place])).values()];
+    const suggestedVenue = placeCatalog.find(place => place.id === input.placeId && !place.personal);
+    const availablePlaces = [...new Map([...savedPlaces, ...selected, ...(suggestedVenue ? [suggestedVenue] : [])].map(place => [place.id, place])).values()];
     let id = '';
     const saved = togetherRepository.update(draft => { id = createStandaloneAppointment(draft, togetherViewer.id, input, availablePlaces).id; });
     if (!saved) { showToast(togetherRepository.getError() || '약속을 저장하지 못했어요.'); return false; }
@@ -1730,6 +1731,7 @@ function SpotlogApp() {
       {tripCreationOpen && <BottomSheet title="여행 만들기" onClose={() => setTripCreationOpen(false)}><div className="my-trip-create-choices"><button type="button" onClick={() => { setTripCreationOpen(false); setPlanChoices(null); setPlanCreating(true); }}><Bookmark size={21}/><span><strong>저장한 장소로 만들기</strong><small>모아 둔 장소를 골라 DAY 일정으로 담아요.</small></span><ChevronRight size={18}/></button><button type="button" onClick={() => { afterPlaceSheet(() => navigateTogether('together-plan-trip', { region: homeRegion })); setTripCreationOpen(false); }}><Sparkles size={21} aria-hidden="true"/><span><strong>여행 계획 시작하기</strong><small>{planningAiAvailable ? '직접 만들거나 AI로 장소를 제안받아요.' : '여행을 먼저 만들거나 등록 장소로 초안을 시작해요.'}</small></span><ChevronRight size={18}/></button></div></BottomSheet>}
       {appointmentUse?.owner === togetherViewer?.id && appointmentUse && <CreateAppointmentSheet
         places={[...new Map([...savedPlaces, ...resolvePlaceSelection(appointmentUse.selection)].map(place => [place.id, place])).values()]}
+        recommendationPlaces={placeCatalog} region={homeRegion}
         initial={appointmentDraft} onChange={setAppointmentDraft} onClose={() => setAppointmentUse(null)} onCreate={createAppointment}/>}
       {sharedRouteStartOwner !== null && sharedRouteStartOwner === (togetherViewer?.id || '') && <BottomSheet title="함께 움직일 일정" onClose={() => setSharedRouteStartOwner(null)}><div className="shared-route-start">
         <p>같은 일정에서 내 합류 장소와 마지막 방문을 정해요. 가족여행, 친구 모임, 회식에도 사용할 수 있어요.</p>
