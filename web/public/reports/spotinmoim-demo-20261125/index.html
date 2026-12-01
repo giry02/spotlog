@@ -29,6 +29,9 @@ button { font: inherit; }
 :focus-visible { outline: 2px solid #a94731; outline-offset: 4px; }
 
 .controls {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
   min-block-size: 52px;
   display: flex;
   align-items: center;
@@ -72,6 +75,7 @@ button { font: inherit; }
   gap: 2.65cqw;
   aspect-ratio: 16 / 9;
   margin-block-end: 16px;
+  scroll-margin-block-start: 68px;
   padding: 4.1cqw 5.3cqw 3.6cqw;
   background: var(--paper);
   box-shadow: 0 12px 33px #28281d13;
@@ -263,7 +267,7 @@ button { font: inherit; }
     </div>
     <div class="controls-actions">
       <button type="button" id="previous" aria-label="이전 장">←</button>
-      <output id="page" aria-live="polite">1 / 10</output>
+      <output id="page" aria-live="polite">1 / 11</output>
       <button type="button" id="next" aria-label="다음 장">→</button>
       <button type="button" id="print">인쇄</button>
     </div>
@@ -388,49 +392,103 @@ button { font: inherit; }
 
     <section class="slide business" id="business" aria-labelledby="business-title">
       <header class="slide-head">
-        <p class="eyebrow">사업 모델 · 수익 가설 · 1 / 4</p>
-        <h2 id="business-title">장소 탐색에서 광고와 예약 매출을 만든다</h2>
-        <p>이용자가 장소를 찾고, 모임에 제안하고, 실제 방문을 결정하는 단계마다 구매자가 다릅니다.</p>
+        <p class="eyebrow">사업 모델 · 수익 가설 · 1 / 6</p>
+        <h2 id="business-title">기업 행사 운영권을 건당 판매</h2>
+        <p>영업팀과 총무팀이 고객 방문이나 워크숍의 장소 선정부터 비용 보고까지 한 건으로 관리합니다.</p>
+      </header>
+      <div class="feature-layout">
+        <ol class="steps">
+          <li><strong>AI로 장소와 동선을 짭니다</strong><p>인원·시간·예산·식이 조건을 입력하면, 저장한 장소에서 조건에 맞는 후보와 이동 순서를 제안합니다. 담당자가 세부 일정을 확정합니다.</p></li>
+          <li><strong>손님에게 일정 링크를 보냅니다</strong><p>만날 시간, 장소, 길찾기를 한 링크에 담고 일정이 바뀌면 같은 링크에 반영합니다.</p></li>
+          <li><strong>영수증을 모아 비용을 마감합니다</strong><p>담당자가 예산 대비 지출을 확인하고 영수증이 붙은 제출용 정산표를 내보냅니다.</p></li>
+        </ol>
+        <aside class="key-message" aria-label="기업 행사 적용 시나리오">
+          <p><strong>부산 고객 방문</strong><br>8명 · 1인 7만 원</p>
+          <footer>오후 3–8시. 채식 1명을 고려한 저녁과 우천 시 방문 대안을 함께 정합니다.</footer>
+        </aside>
+      </div>
+      <p class="business-caption"><strong>과금</strong> 회사가 행사당 이용료를 냅니다. 재구매가 확인되면 반복 행사를 묶어 계약합니다.</p>
+      <footer class="slide-foot research-links">
+        <span>공유 링크와 회사 제출용 정산표는 출시 계획</span>
+        <a href="#settlement">현재 정산 시연 보기</a>
+        <a href="https://traveljoy.com/pricing.html" target="_blank" rel="noopener">TravelJoy 일정 운영 도구 사례</a>
+      </footer>
+    </section>
+
+    <section class="slide business" id="business-quotes" aria-labelledby="business-quotes-title">
+      <header class="slide-head">
+        <p class="eyebrow">사업 모델 · 2 / 6</p>
+        <h2 id="business-quotes-title">장소 후보를 단체 예약으로 연결</h2>
+        <p>일정에서 고른 식당·숙소·대관 공간에 단체 조건을 보내고, 업체 답변을 같은 일정에서 비교합니다.</p>
       </header>
       <div class="commercial">
         <article>
-          <p class="payer">식당·카페·숙소</p>
-          <h3>지역 검색 광고</h3>
-          <p>‘어디 갈까’에서 지역과 업종이 맞는 검색에 광고를 노출합니다.</p>
-          <p><strong>과금</strong> 초기에는 기간제 광고비, 이후에는 유효 상세 클릭당 과금(CPC)을 검증합니다.</p>
+          <p class="payer">주최자</p>
+          <h3>조건을 한 번 입력</h3>
+          <p>날짜·인원·예산을 입력하고 단체석, 주차, 식이 조건을 담아 후보 업체에 보냅니다.</p>
         </article>
         <article>
-          <p class="payer">신규 회원을 모으는 모임장</p>
-          <h3>모임 모집 부스트</h3>
-          <p>‘모임 찾기’에서 지역·관심사가 맞는 사람에게 모집 공고를 노출합니다.</p>
-          <p><strong>과금</strong> 지역·관심사별 모집 광고 칸을 7일 단위로 판매합니다.</p>
+          <p class="payer">식당·숙소·대관 업체</p>
+          <h3>가능 시간과 총액 회신</h3>
+          <p>예약 가능 여부, 총액, 포함 항목, 취소 조건을 회신합니다.</p>
         </article>
         <article>
-          <p class="payer">숙박·체험 예약 제휴사</p>
-          <h3>예약 제휴 수수료</h3>
-          <p>장소 상세와 확정 일정의 예약 링크를 연결합니다. 예약과 결제는 제휴사에서 처리합니다.</p>
-          <p><strong>과금</strong> 취소·환불을 제외하고 이용이 완료된 예약에 대해 수수료를 받습니다.</p>
+          <p class="payer">예약이 성사된 제휴 업체</p>
+          <h3>선택한 견적을 일정에 확정</h3>
+          <p>주최자가 수락한 견적을 일정에 붙입니다. 이용이 완료된 예약에 업체 수수료를 적용합니다.</p>
         </article>
       </div>
-      <p class="business-caption">광고 슬롯에는 ‘광고’를 표시합니다. 광고 집행은 일반 추천 순위와 별도로 운영하며, 성과는 클릭부터 저장과 약속 후보 채택까지 집계합니다.</p>
+      <p class="business-caption"><strong>첫 검증</strong> 부산의 단체석이 있는 식당·대관 공간부터 요청에 대한 답변 시간과 예약 완료율을 확인합니다.</p>
       <footer class="slide-foot research-links">
-        <span>시장 사례</span>
-        <a class="web-demo-link" href="https://giry02.github.io/spotlog/rehearsal/#ads" target="_blank" rel="noopener">광고 배치 시연 ↗</a>
-        <a href="https://business.daangn.com/ads/smb" target="_blank" rel="noopener">당근 지역 광고</a>
-        <a href="https://partnerresources.viator.com/" target="_blank" rel="noopener">Viator 예약 제휴</a>
+        <a href="https://support.perk.com/hc/en-us/articles/24880892927004-Request-quotes-for-group-bookings-for-an-event" target="_blank" rel="noopener">Perk 단체 견적 운영 사례</a>
+      </footer>
+    </section>
+
+    <section class="slide business" id="business-expansion" aria-labelledby="business-expansion-title">
+      <header class="slide-head">
+        <p class="eyebrow">사업 모델 · 3 / 6</p>
+        <h2 id="business-expansion-title">숙소와 가이드가 판매하는 여행 서비스</h2>
+        <p>저장한 장소와 일정 기능을 숙소 안내, 가이드 코스, 유료 모임에 활용합니다.</p>
+      </header>
+      <div class="commercial">
+        <article>
+          <p class="payer">호텔·펜션</p>
+          <h3>숙소용 QR 여행 안내</h3>
+          <p>투숙객이 QR로 숙소 출발 코스, 우천 대안, 다국어 안내를 보고 내 여행에 담습니다.</p>
+          <p><strong>과금</strong> 숙소가 지점별 월 이용료를 냅니다.</p>
+        </article>
+        <article>
+          <p class="payer">여행자·모임장</p>
+          <h3>편집 가능한 유료 코스</h3>
+          <p>가이드가 검증한 동선과 대체 장소를 구매해 내 여행이나 모임에 복사하고 날짜·출발지를 바꿉니다.</p>
+          <p><strong>과금</strong> 코스 판매액의 일부를 받습니다.</p>
+        </article>
+        <article>
+          <p class="payer">클래스·가이드 운영자</p>
+          <h3>유료 모임 운영</h3>
+          <p>모집부터 신청·대기·취소·출석까지 관리하고 참가자에게 일정과 대화방을 제공합니다.</p>
+          <p><strong>과금</strong> 취소·환불을 반영한 참가권 판매액에 운영료를 적용합니다.</p>
+        </article>
+      </div>
+      <p class="business-caption">반복 이용이 확인되면 기업·학교의 연간 계약과 관광기관의 후원 코스 제작으로 확장합니다.</p>
+      <footer class="slide-foot research-links">
+        <a href="https://duve.com/digital-guest-room-directory/" target="_blank" rel="noopener">Duve 숙소 QR</a>
+        <a href="https://docs.voicemap.me/tour-publishers/publishing-agreement/" target="_blank" rel="noopener">VoiceMap 코스 판매</a>
+        <a href="https://partiful.com/ticketing" target="_blank" rel="noopener">Partiful 참가권</a>
+        <a href="https://www.daangn.com/wv/faqs/34666" target="_blank" rel="noopener">당근 모임 유료 일정</a>
       </footer>
     </section>
 
     <section class="slide business" id="business-members" aria-labelledby="business-members-title">
       <header class="slide-head">
-        <p class="eyebrow">사업 모델 · 2 / 4</p>
+        <p class="eyebrow">사업 모델 · 4 / 6</p>
         <h2 id="business-members-title">반복 운영에는 구독, 한 번의 여행에는 이용권</h2>
         <p>기본 약속 만들기·참석·대화·정산은 무료로 제공하고, 시간을 아끼거나 기록을 남기는 기능을 판매합니다.</p>
       </header>
       <div class="commercial">
         <article>
           <p class="payer">반복 모임장·여행 총무</p>
-          <h3>모임 Pro·여행 운영권</h3>
+          <h3>모임 Pro·개인 여행 이용권</h3>
           <p>지난 일정·예산 복제, 운영진 권한, 장부 내보내기를 묶습니다.</p>
           <p><strong>과금</strong> 모임은 월 구독, 가끔 쓰는 총무는 여행 한 건으로 결제합니다.</p>
         </article>
@@ -447,58 +505,60 @@ button { font: inherit; }
           <p><strong>과금</strong> 앨범 제작 한 건 또는 소장팩 단위로 결제합니다.</p>
         </article>
       </div>
-      <p class="business-caption">첫 구독 실험은 월 두 번 이상 만나는 모임에서 시작합니다. AI 요약은 구독의 포함 혜택으로 두고 재사용과 원가를 함께 봅니다.</p>
+      <p class="business-caption">정기 모임의 구독 갱신률과 여행 이용권의 재구매율을 측정합니다. 추가 AI 요약은 사용 빈도와 처리 비용을 함께 봅니다.</p>
       <footer class="slide-foot research-links">
         <span>기획 참고 · 소모임 프로젝트 ‘모여봄 수익모델’ 15–19장</span>
         <a href="https://help.meetup.com/hc/en-us/articles/360001620472-Standard-Organizer-subscription" target="_blank" rel="noopener">Meetup 운영자 구독</a>
       </footer>
     </section>
 
-    <section class="slide business" id="business-expansion" aria-labelledby="business-expansion-title">
+    <section class="slide business" id="business-promotion" aria-labelledby="business-promotion-title">
       <header class="slide-head">
-        <p class="eyebrow">사업 모델 · 3 / 4</p>
-        <h2 id="business-expansion-title">유료 행사와 기관 계약으로 확장</h2>
-        <p>반복 사용과 지역 유입이 검증되면 모임 운영 도구를 사업자·기관에 판매합니다.</p>
+        <p class="eyebrow">사업 모델 · 5 / 6</p>
+        <h2 id="business-promotion-title">지역 광고와 예약 제휴</h2>
+        <p>지역 업체는 동네 이용자에게 알리고, 모임장은 신규 회원을 모집합니다.</p>
       </header>
       <div class="commercial">
         <article>
-          <p class="payer">클래스·가이드 운영자</p>
-          <h3>유료 일정 판매</h3>
-          <p>공개 원데이 클래스나 가이드 투어의 모집·참석·티켓을 운영합니다.</p>
-          <p><strong>과금</strong> 취소·환불을 반영한 티켓 판매액에 계약 수수료를 적용합니다.</p>
+          <p class="payer">식당·카페·숙소</p>
+          <h3>지역 검색 광고</h3>
+          <p>‘어디 갈까’에서 지역과 업종이 맞는 검색에 광고를 노출합니다.</p>
+          <p><strong>과금</strong> 기간제부터 시작해 유효 클릭당 과금을 검증합니다.</p>
         </article>
         <article>
-          <p class="payer">기업·학교·동호회 연합</p>
-          <h3>기관용 라이선스</h3>
-          <p>산하 모임을 한곳에서 관리하고 운영 권한, 출석, 비용 보고서를 제공합니다.</p>
-          <p><strong>과금</strong> 운영 규모에 따라 기관 단위로 연간 계약을 맺습니다.</p>
+          <p class="payer">신규 회원을 모으는 모임장</p>
+          <h3>모임 모집 부스트</h3>
+          <p>‘모임 찾기’에서 지역·관심사가 맞는 사람에게 모집 공고를 노출합니다.</p>
+          <p><strong>과금</strong> 지역·관심사별 모집 광고 칸을 7일 단위로 판매합니다.</p>
         </article>
         <article>
-          <p class="payer">지역 관광기관·축제 주최사</p>
-          <h3>후원 코스 캠페인</h3>
-          <p>공개 테마 코스를 운영하고 코스 저장·약속 연결 성과를 집계해 제공합니다.</p>
-          <p><strong>과금</strong> 캠페인 단위로 제작·노출·리포트 패키지를 판매합니다.</p>
+          <p class="payer">숙박·체험 예약 제휴사</p>
+          <h3>예약 제휴 수수료</h3>
+          <p>장소 상세와 확정 일정의 예약 링크를 연결합니다. 예약과 결제는 제휴사에서 처리합니다.</p>
+          <p><strong>과금</strong> 취소·환불을 제외하고 이용이 완료된 예약에 대해 수수료를 받습니다.</p>
         </article>
       </div>
-      <p class="business-caption">유료 일정을 열기 전에 결제대행과 환불·정산 절차를 갖춥니다. 모임의 실비와 예치금은 참가자끼리 정산하는 비용입니다.</p>
+      <p class="business-caption">‘광고’를 표시하고 일반 추천 순위와 분리합니다. 클릭·저장·약속 후보 채택을 집계합니다.</p>
       <footer class="slide-foot research-links">
-        <span>기획 참고 · 모여봄의 단품·기관 운영안</span>
-        <a href="https://www.daangn.com/wv/faqs/34666" target="_blank" rel="noopener">당근 모임 유료 일정</a>
+        <span>시장 사례</span>
+        <a class="web-demo-link" href="https://giry02.github.io/spotlog/rehearsal/#ads" target="_blank" rel="noopener">광고 배치 시연 ↗</a>
+        <a href="https://business.daangn.com/ads/smb" target="_blank" rel="noopener">당근 지역 광고</a>
+        <a href="https://partnerresources.viator.com/" target="_blank" rel="noopener">Viator 예약 제휴</a>
       </footer>
     </section>
 
     <section class="slide business" id="pilot" aria-labelledby="pilot-title">
       <header class="slide-head">
-        <p class="eyebrow">사업 모델 · 4 / 4</p>
-        <h2 id="pilot-title">누가 다시 쓰고, 누가 다시 결제하는가</h2>
-        <p>부산 해운대·기장에서 반복 모임과 로컬 매장이 함께 쓰는 구조부터 검증합니다.</p>
+        <p class="eyebrow">사업 모델 · 6 / 6</p>
+        <h2 id="pilot-title">부산에서 첫 유료 행사와 재구매 확인</h2>
+        <p>고객 방문이나 워크숍을 반복하는 팀에 행사당 이용권을 제안하고 실제 사용 결과를 기록합니다.</p>
       </header>
       <ol class="steps">
-        <li><strong>먼저 모임이 돌아오는지 봅니다</strong><p>운영자 10팀을 목표로 모집해 두 회차에 사용합니다. 첫 약속을 연 팀이 30일 내 두 번째 약속을 만드는 비율과 준비·정산 시간을 잽니다.</p></li>
-        <li><strong>광고와 운영 구독의 첫 결제를 받습니다</strong><p>소수 매장과 기간제 광고를 운영하고, 모임장에게 모집 부스트와 Pro를 각각 제안합니다. 클릭·저장·후보 채택에 이어 재집행률과 구독 갱신을 확인합니다.</p></li>
-        <li><strong>운영비를 빼고도 이익이 남으면 확장합니다</strong><p>예약 링크에서 이용이 완료되는 비율과 건당 수수료를 확인합니다. 권역별 영업·운영비를 기록하고, 인접 권역에서도 광고 재집행과 구독 갱신이 반복되는지 봅니다.</p></li>
+        <li><strong>첫 행사에서 실제 이용료를 받습니다</strong><p>기존에 흩어져 있던 일정·안내·영수증 정리 시간을 담당자에게 확인하고, 행사 준비부터 정산 제출까지 걸린 시간을 비교합니다.</p></li>
+        <li><strong>두 번째 행사에서 재구매를 확인합니다</strong><p>다음 행사가 생긴 팀이 다시 결제하는지 봅니다. 행사당 매출에서 AI·지도·결제 비용과 운영 지원 인건비를 빼서 기록합니다.</p></li>
+        <li><strong>반복되는 장소 요청부터 단체 예약으로 잇습니다</strong><p>단체 식당·숙소·공간 요청을 모아 업체의 회신율, 견적 수락률, 실제 이용 완료율을 확인합니다.</p></li>
       </ol>
-      <p class="business-caption"><strong>투자금 우선순위</strong> 광고주·운영자 모집, 전환 측정부터 착수합니다. 공동 장부의 기기 간 동기화와 멤버별 열람 권한을 실제 운영 전에 검증합니다.</p>
+      <p class="business-caption"><strong>출시 우선순위</strong> 일정 공유 링크, 팀 공동 장부와 정산표 내보내기를 먼저 연결합니다. 이용료와 수수료는 유료 검증에서 결정합니다.</p>
     </section>
   </main>
 
