@@ -26,7 +26,7 @@ export function receiptOcrAssetsPlugin(): Plugin {
   return {
     name: 'spotlog-receipt-ocr-assets',
     configureServer(server) {
-      server.middlewares.use('/' + route, (request, response, next) => {
+      server.middlewares.use(server.config.base + route, (request, response, next) => {
         const name = request.url?.split('?')[0].slice(1) ?? '';
         const file = files.get(name);
         if (!file || request.method !== 'GET') return next();
