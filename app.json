@@ -38,6 +38,7 @@
       ]
     },
     "plugins": [
+      "./plugins/withAndroidWebViewInsets.cjs",
       "expo-image",
       "expo-video",
       "expo-font",

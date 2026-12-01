@@ -74,6 +74,25 @@ const locationRequest = (fixture, extra = {}) => ({ type: 'CURRENT_LOCATION_REQU
   consentAccepted: true, consentVersion: CURRENT_AREA_CONSENT_VERSION, purpose: 'GROUP_NEARBY', ...extra } });
 const locationResults = fixture => fixture.messages.filter(message => message.type === 'CURRENT_LOCATION_RESULT');
 
+test('the Android shell owns all system bar edges and leaves the existing iOS edges alone', () => {
+  assert.deepEqual(Array.from(nativeFixture({ platform: 'android' }).tree.props.edges), ['top', 'right', 'bottom', 'left']);
+  assert.deepEqual(Array.from(nativeFixture({ platform: 'ios' }).tree.props.edges), ['top', 'bottom']);
+});
+
+test('Expo prebuild forwards zeroed system bar insets without consuming keyboard events or installing twice', () => {
+  const source = readFileSync(new URL('../../plugins/withAndroidWebViewInsets.cjs', import.meta.url), 'utf8');
+  const module = { exports: {} };
+  const withMainActivity = (config, modify) => modify(config);
+  vm.runInNewContext(source, { module, require: () => ({ withMainActivity }) });
+  const config = { modResults: { language: 'kt', contents: 'import android.os.Bundle\nclass MainActivity {\n  fun onCreate() {\n    super.onCreate(null)\n  }\n}' } };
+  const generated = module.exports(config).modResults.contents;
+  assert.equal(module.exports(config).modResults.contents, generated);
+  assert.match(generated, /super\.onCreate\(null\)\s+installSpotlogWebViewInsets\(\)/);
+  assert.match(generated, /val handledTypes = WindowInsetsCompat\.Type\.systemBars\(\) or WindowInsetsCompat\.Type\.displayCutout\(\)/);
+  assert.match(generated, /WindowInsetsCompat\.Builder\(insets\)\.setInsets\(handledTypes, Insets\.NONE\)\.build\(\)/);
+  assert.doesNotMatch(generated, /CONSUMED|WindowInsetsCompat\.Type\.ime\(\)/);
+});
+
 test('native location is never requested at startup, by untrusted documents or without valid feature consent/session', async () => {
   const fixture = nativeFixture();
   await fixture.send({ type: 'READY' });

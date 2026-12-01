@@ -49,6 +49,7 @@ const defaultWebUrl = Platform.select({
 })!;
 
 const webUrl = process.env.EXPO_PUBLIC_SPOTLOG_WEB_URL?.trim() || defaultWebUrl;
+const systemBarEdges = Platform.OS === 'android' ? (['top', 'right', 'bottom', 'left'] as const) : (['top', 'bottom'] as const);
 
 function isEntryDocument(url: string) {
   try {
@@ -271,7 +272,7 @@ export function HybridShell() {
   }, []);
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={systemBarEdges}>
       <WebView
         key={reloadKey}
         ref={webViewRef}
