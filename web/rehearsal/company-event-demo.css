@@ -1,0 +1,134 @@
+.company-event-demo__form {
+  display: grid;
+  gap: 14px;
+}
+
+.company-event-demo__full {
+  grid-column: 1 / -1;
+}
+
+.company-event-demo label.company-event-demo__check {
+  display: flex;
+  align-items: center;
+  align-self: end;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.company-event-demo__check input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 18px;
+  min-height: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--ink);
+}
+
+.company-event-demo__schedule,
+.company-event-demo__expense-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.company-event-demo__schedule li,
+.company-event-demo__expense-list li {
+  display: grid;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding-block: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.company-event-demo__schedule li {
+  grid-template-columns: 4ch minmax(0, 1fr);
+  column-gap: 20px;
+}
+
+.company-event-demo__schedule time {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.company-event-demo__schedule p,
+.company-event-demo__expense-list small {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.company-event-demo__quote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.company-event-demo__quote p {
+  margin: 0;
+}
+
+.company-event-demo__guest {
+  border-inline-start: 3px solid var(--ink);
+}
+
+.company-event-demo__totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 12px 0;
+  border-block: 1px solid var(--line);
+}
+
+.company-event-demo__totals dt {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.company-event-demo__totals dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: clamp(13px, 3.4vw, 17px);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.company-event-demo__expense-list li {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.company-event-demo__expense-list small {
+  display: block;
+}
+
+.company-event-demo__expense-list img {
+  display: block;
+  max-width: min(175px, 100%);
+  height: auto;
+  margin-block-start: 6px;
+}
+
+.company-event-demo__remove {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 2px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+
+.company-event-demo details > summary {
+  padding-block: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
