@@ -6,11 +6,12 @@ import type { HomeRegionReference } from '../homeDiscovery';
 import { interestKindLabels } from '../interestCollectionStore';
 import TravelDiscovery from './TravelDiscovery';
 import TravelHomeSections from './TravelHomeSections';
+import { TravelTourDiscovery, type TravelToursActions } from './TravelTourDiscovery';
 import { homeJournalSourceLabel, homeTravelDurations, type HomeTravelDuration } from './travelHomeModel';
 import { selectTravelLandingContent, travelLandingSection, type TravelSection } from './travelLandingModel';
 import './travel-landing.css';
 
-export interface TravelLandingProps {
+export interface TravelLandingProps extends TravelToursActions {
   templates: ReadonlyArray<HomeTripTemplate>;
   journals: ReadonlyArray<Journey>;
   places: ReadonlyArray<Place>;
@@ -31,6 +32,7 @@ export interface TravelLandingProps {
 export type { TravelSection } from './travelLandingModel';
 const sections: ReadonlyArray<{ id: TravelSection; label: string }> = [
   { id: 'recommended', label: '추천' }, { id: 'courses', label: '여행 코스' }, { id: 'journals', label: '여행기' },
+  { id: 'tours', label: '가이드·투어' },
 ];
 
 function Thumbnail({ src }: { src: string }) {
@@ -41,7 +43,7 @@ function Thumbnail({ src }: { src: string }) {
 
 /** The travel tab's public subhome. App retains all search, region and period state and destination actions. */
 export default function TravelLanding({ templates, journals, places, references, region, query, duration = 'ALL', onDurationChange, onClearFilters,
-  onOpen, onOpenJournal, onMyTrips, onCreateTrip, onJournals, onPlaces, onSavedPlaces, onOpenPlace, onTryCourse, savedCourseIds, onToggleCourseSaved, section: suppliedSection, onSectionChange }: TravelLandingProps) {
+  onOpen, onOpenJournal, onMyTrips, onCreateTrip, onJournals, onPlaces, onSavedPlaces, onOpenPlace, onTryCourse, savedCourseIds, onToggleCourseSaved, section: suppliedSection, onSectionChange, tourTrips, onAddTourBooking }: TravelLandingProps) {
   const uid = useId(), [localSection, setLocalSection] = useState<TravelSection>('recommended');
   const section = travelLandingSection(suppliedSection ?? localSection);
   const setSection = (next: TravelSection) => { setLocalSection(next); onSectionChange?.(next); };
@@ -53,8 +55,8 @@ export default function TravelLanding({ templates, journals, places, references,
   const openCourse = (id: string) => { const template = safeTemplates.find(item => item.id === id); if (template) onOpen(template); };
   const shownPlaces = projection.places.slice(0, 3);
   return <div className="travel-landing">
-    <nav className="travel-landing__tabs" aria-label="여행에서 볼 내용">{sections.map(item => <button type="button" key={item.id} aria-pressed={section === item.id} onClick={() => setSection(item.id)}>{item.label}</button>)}</nav>
-    <div className="travel-landing__toolbar">
+    <nav className={'travel-landing__tabs' + (onAddTourBooking ? ' travel-landing__tabs--tours' : '')} aria-label="여행에서 볼 내용">{sections.filter(item => item.id !== 'tours' || onAddTourBooking).map(item => <button type="button" key={item.id} aria-pressed={section === item.id} onClick={() => setSection(item.id)}>{item.label}</button>)}</nav>
+    {section !== 'tours' && <div className="travel-landing__toolbar">
       <div className="travel-landing__actions" role="group" aria-label="여행 빠른 실행">
         <button type="button" className="travel-landing__create" onClick={onCreateTrip}><Plus size={17} aria-hidden="true"/>여행 만들기</button>
         <div className="travel-landing__quick">
@@ -66,9 +68,10 @@ export default function TravelLanding({ templates, journals, places, references,
         <label className="travel-landing__period"><CalendarDays size={17} aria-hidden="true"/><select aria-label="여행 일정 기간" value={duration} onChange={event => onDurationChange(event.target.value as HomeTravelDuration)}>{homeTravelDurations.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
         <button type="button" onClick={onPlaces}><MapPin size={17} aria-hidden="true"/>장소 둘러보기</button>
       </div>
-    </div>
-    {filtered && <div className="travel-landing__conditions" aria-label="적용된 여행 조건"><span>{region || '전체 지역'}{duration !== 'ALL' ? ` · ${durationLabel}` : ''}{query.trim() ? ` · “${query.trim()}”` : ''}</span>{duration !== 'ALL' && <button type="button" onClick={() => onDurationChange('ALL')}>기간 전체 보기</button>}</div>}
+    </div>}
+    {section !== 'tours' && filtered && <div className="travel-landing__conditions" aria-label="적용된 여행 조건"><span>{region || '전체 지역'}{duration !== 'ALL' ? ` · ${durationLabel}` : ''}{query.trim() ? ` · “${query.trim()}”` : ''}</span>{duration !== 'ALL' && <button type="button" onClick={() => onDurationChange('ALL')}>기간 전체 보기</button>}</div>}
     <div className="travel-landing__body" aria-live="polite" aria-atomic="false">
+      {onAddTourBooking && (section === 'recommended' || section === 'tours') && <TravelTourDiscovery region={region} query={query} onMore={section === 'recommended' ? () => setSection('tours') : undefined} tourTrips={tourTrips} onAddTourBooking={onAddTourBooking}/>}
       {section === 'recommended' && <>
         <TravelHomeSections onTryCourse={onTryCourse} savedCourseIds={savedCourseIds} onToggleCourseSaved={onToggleCourseSaved} courses={projection.courses} journals={projection.journals} onOpenCourse={openCourse} onOpenJournal={id => { if (projection.journals.some(item => item.id === id)) onOpenJournal(id); }} onMoreCourses={() => setSection('courses')} onMoreJournals={() => setSection('journals')}/>
         {!projection.courses.length && !projection.journals.length && <div className="travel-landing__empty"><Route size={24} aria-hidden="true"/><p>선택한 조건의 공개 코스와 여행기가 없어요.</p>{filtered && onClearFilters && <button type="button" onClick={onClearFilters}>여행 조건 초기화</button>}</div>}

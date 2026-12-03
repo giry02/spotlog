@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="스팟인모임 개발 중간보고. 한 달 작업, 경쟁 서비스, 월간 수익 및 비용 시뮬레이션, 정산과 공개 웹 시연.">
+<title>스팟인모임 중간보고 · 2026.12.02</title>
+<style>
+  :root{color-scheme:light;--bg:#f4f3ed;--paper:#fffefa;--ink:#162820;--muted:#4c6056;--green:#204a3e;--deep:#17372f;--mint:#e5efe7;--line:#d4ded4;--gold:#f6d791;--negative:#a03a30}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth;scroll-padding-top:6.25rem}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.62 "Pretendard","Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+  h1,h2,h3,p,ul,ol,dl,figure{margin:0}
+  button,input{font:inherit}
+  button,a,input{touch-action:manipulation}
+  a{color:var(--green);text-underline-offset:.22em}
+  a:hover{text-decoration-thickness:2px}
+  :focus-visible{outline:3px solid #966219;outline-offset:4px}
+  .wrap{width:min(100% - 48px,1120px);margin-inline:auto}
+  .top{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
+  .top .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:58px}
+  .brand{font-size:.91rem;font-weight:800;text-decoration:none}
+  .print,.preset,.demo-link{display:inline-flex;justify-content:center;align-items:center;min-height:44px;padding:8px 15px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);text-decoration:none;font-weight:750}
+  .print,.preset{cursor:pointer}
+  .print:hover,.preset:hover,.demo-link:hover{background:var(--mint)}
+  .hero{margin-top:32px;padding:clamp(24px,5vw,64px);color:#fffdf5;background:var(--deep);border-radius:18px}
+  .eyebrow{font-size:.82rem;font-weight:800;letter-spacing:.035em;color:var(--muted)}
+  .hero .eyebrow{color:var(--gold)}
+  h1{font-size:clamp(2.1rem,6vw,4.25rem);line-height:1.09;letter-spacing:-.055em;margin:.3em 0}
+  .hero .lead{color:#e2ece4;max-width:36rem;font-size:clamp(1rem,2vw,1.35rem);font-weight:650}
+  .hero dl{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:16px;border-top:1px solid #597064;margin-top:32px;padding-top:23px}
+  .hero dt{font-size:.78rem;color:#ccded3}
+  .hero dd{margin:4px 0 0;font-size:.94rem;font-weight:750}
+  .toc{display:flex;gap:5px 14px;flex-wrap:wrap;padding:16px 2px;margin-bottom:20px}
+  .toc a{min-height:36px;display:flex;align-items:center;font-size:.86rem;font-weight:750;text-decoration:none}
+  .toc a:hover{text-decoration:underline}
+  main section{padding:34px 0;border-top:1px solid var(--line)}
+  main section:first-of-type{border-top:0}
+  .section-head{margin-bottom:20px}
+  h2{font-size:clamp(1.55rem,3.3vw,2.55rem);line-height:1.2;letter-spacing:-.045em;margin-top:6px}
+  .section-head p:not(.eyebrow){max-width:56rem;margin-top:10px;color:var(--muted)}
+  h3{font-size:1.13rem;line-height:1.38;letter-spacing:-.025em}
+  h3 + p{margin-top:7px}
+  .grid{display:grid;gap:12px}
+  .two{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .three{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .block,.simulator,.step,.decision{background:var(--paper);border:1px solid var(--line);border-radius:12px}
+  .block{padding:18px 20px}
+  .block p,.block li,.step p,.decision p{font-size:.93rem}
+  .block ul{padding-left:1.1em;margin-top:8px}
+  .block li + li{margin-top:4px}
+  .highlight{background:var(--mint);border-color:#bfd2c3}
+  .aside{padding:13px 16px;margin-top:14px;border-left:3px solid #54816b;background:var(--mint);font-size:.9rem}
+  .tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}
+  .tag{display:inline-block;border-radius:4px;background:var(--mint);padding:2px 7px;color:#28523f;font-size:.75rem;font-weight:800}
+  .tag.open{background:#f5ecd8;color:#765017}
+  .timeline,.demo{list-style:none;padding:0}
+  .timeline li{display:grid;grid-template-columns:125px 1fr;gap:16px;padding:13px 0;border-top:1px solid var(--line)}
+  .timeline time{font-weight:800;font-variant-numeric:tabular-nums;color:var(--green)}
+  .timeline p{color:var(--muted);font-size:.94rem}
+  .refs{margin-top:5px;color:var(--muted);font-size:.78rem}
+  .refs a + a{margin-left:8px}
+  .table-wrap{border:1px solid var(--line);border-radius:10px;background:var(--paper);overflow:hidden}
+  table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.91rem}
+  th,td{padding:12px 14px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+  thead th{background:var(--mint);font-size:.83rem;font-weight:850}
+  tbody tr:last-child > *{border-bottom:0}
+  tbody th{font-weight:800}
+  td .refs{display:block}
+  .note{font-size:.84rem;color:var(--muted);margin-top:10px}
+  .scale{padding:17px;background:var(--paper);border:1px solid var(--line);border-radius:12px}
+  .scale small{display:block;color:var(--muted);font-weight:750}
+  .scale strong{display:block;letter-spacing:-.045em;font-size:1.5rem;margin:7px 0 4px}
+  .scale p{font-size:.87rem}
+  .scale.middle{border-color:#54816b}
+  .loss{color:var(--negative)}
+  .gain{color:var(--green)}
+  .simulator{margin-top:16px;padding:20px}
+  .simulator .intro{font-size:.89rem;color:var(--muted);margin:5px 0 12px}
+  .presets{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+  .preset{font-size:.84rem}
+  .preset[aria-pressed="true"]{background:var(--green);color:white;border-color:var(--green)}
+  .inputs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .inputs label{min-width:0;display:block;font-size:.84rem;font-weight:730}
+  .inputs input{width:100%;display:block;margin-top:3px;min-height:42px;padding:7px 9px;border:1px solid #b9cbbf;border-radius:6px;color:var(--ink);background:white;font-variant-numeric:tabular-nums}
+  .inputs input:invalid{border-color:var(--negative)}
+  .rates{margin:14px 0 0;border-top:1px solid var(--line);padding-top:9px}
+  .rates summary{cursor:pointer;font-size:.88rem;font-weight:800;padding:4px 0}
+  .status{font-size:.84rem;color:var(--negative);margin-top:8px}
+  .status:empty{display:none}
+  .result-region{margin:18px 0 0}
+  .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+  .kpi{background:var(--mint);border-radius:8px;padding:11px 12px;font-size:.8rem;font-weight:800}
+  .kpi output{display:block;font-size:clamp(1rem,2.2vw,1.45rem);font-weight:850;letter-spacing:-.04em;font-variant-numeric:tabular-nums;margin-top:2px}
+  .sim-results th,.sim-results td{padding:8px 10px}
+  .sim-results td{font-variant-numeric:tabular-nums;text-align:right}
+  .sim-results tr.total > *{font-weight:850;background:#f3f6ef}
+  .sim-results td output{display:block}
+  .split{margin-top:14px}
+  .steps{display:grid;gap:12px;counter-reset:step}
+  .step{padding:18px 18px 18px 62px;position:relative;counter-increment:step}
+  .step::before{content:counter(step);position:absolute;left:18px;top:17px;background:var(--mint);color:var(--green);border-radius:7px;font-weight:850;width:30px;line-height:30px;text-align:center}
+  .step p{margin-bottom:8px}
+  .demo-link{font-size:.85rem;padding:7px 10px;margin:3px 6px 0 0}
+  .decision{margin-top:14px;padding:20px}
+  .decision ol{margin-top:9px;padding-left:1.3em}
+  .decision li + li{margin-top:7px}
+  footer{border-top:1px solid var(--line);padding:20px 0 36px;color:var(--muted);font-size:.84rem}
+  .visually-hidden{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+  @media(max-width:800px){.inputs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  @media(max-width:660px){
+    .wrap{width:calc(100% - 28px)}
+    .hero{margin-top:16px;border-radius:13px}
+    .hero dl{grid-template-columns:1fr;gap:8px;margin-top:19px;padding-top:14px}
+    .hero dl div{display:grid;grid-template-columns:76px 1fr;align-items:baseline;gap:6px}
+    .hero dd{margin:0}
+    .toc{gap:0 12px;margin-bottom:5px}
+    main section{padding:25px 0}
+    .section-head{margin-bottom:15px}
+    .three,.two{grid-template-columns:1fr}
+    .timeline li{grid-template-columns:1fr;gap:3px}
+    .stack thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+    .stack table,.stack tbody,.stack tr,.stack td,.stack th{display:block;width:100%}
+    .stack tr{padding:12px 14px;border-bottom:1px solid var(--line)}
+    .stack tr:last-child{border:0}
+    .stack tr > *{border:0;padding:0}
+    .stack td{margin-top:6px}
+    .stack tbody th{color:var(--green);font-size:1.02rem}
+    .stack td::before{display:block;content:attr(data-label);font-weight:800;font-size:.72rem;color:var(--muted)}
+    .simulator{padding:14px}
+    .inputs{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .kpis{grid-template-columns:1fr}
+    .kpi{display:flex;justify-content:space-between;align-items:center;gap:8px}
+    .kpi output{margin:0}
+  }
+  @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  @media print{
+    @page{margin:13mm}
+    :root{--bg:white}
+    body{background:white;font-size:10pt}
+    .wrap{width:100%}
+    .top,.toc,.presets,.simulator form,.print{display:none}
+    .hero{background:white;border:1px solid var(--line);color:var(--ink);margin-top:0;padding:14px;break-inside:avoid}
+    .hero .eyebrow,.hero dt,.hero .lead{color:var(--ink)}
+    .hero h1{font-size:28pt}
+    .hero dl{margin-top:10px;padding-top:8px}
+    main section{padding:15px 0}
+    .section-head{break-after:avoid}
+    h2{font-size:18pt}
+    .block,.scale,.step,.timeline li,tr{break-inside:avoid}
+    .simulator{padding:12px}
+    a{color:var(--ink)}
+    .result-region{margin-top:8px}
+  }
+</style>
+</head>
+<body id="top">
+<header class="top"><div class="wrap"><a class="brand" href="#top">스팟인모임 · 중간보고</a><button class="print" id="print" type="button">인쇄 · PDF</button></div></header>
+<main class="wrap">
+  <header class="hero">
+    <p class="eyebrow">개발 중간보고</p>
+    <h1>스팟인모임</h1>
+    <p class="lead">가족여행부터 회식·손님 접대까지, 장소를 정하고 동선을 공유한 뒤 비용을 함께 정산합니다.</p>
+    <dl>
+      <div><dt>보고 기간</dt><dd>2026.11.02–12.01 · 30일</dd></div>
+      <div><dt>작성일</dt><dd>2026.12.02</dd></div>
+      <div><dt>현재 단계</dt><dd>웹 시연 · 유료 운영 검증 준비</dd></div>
+    </dl>
+  </header>
+  <nav class="toc" aria-label="보고서 목차">
+    <a href="#purpose">목적·방향</a><a href="#features">주요 기능</a><a href="#timeline">한 달 개발</a><a href="#market">업체 비교</a><a href="#business">수익모델</a><a href="#simulation">월간 시뮬레이션</a><a href="#settlement">정산 예시</a><a href="#demo">시연 순서</a>
+  </nav>
+
+  <section id="purpose">
+    <div class="section-head">
+      <p class="eyebrow">목적과 방향</p><h2>모임 준비와 마감에 드는 시간을 줄입니다</h2>
+      <p>장소를 여러 앱에서 찾고, 단체방에 링크를 모으고, 일정과 정산을 다시 옮겨 적는 일을 줄이는 것이 목적입니다. 장소 추천과 대화 요약은 후보 선택, 일정 확정, 준비물 확인에 쓸 수 있어야 합니다.</p>
+    </div>
+    <div class="grid three">
+      <article class="block"><h3>개인·가족·친구</h3><p>어디 갈까에서 저장한 맛집·카페·숙소를 보관함에서 꺼내 약속이나 여행으로 만듭니다. 지도와 사진 후기를 다음 일정에서 재사용합니다.</p></article>
+      <article class="block"><h3>모임 운영자</h3><p>인원과 상황을 넣어 약속 후보를 만들고, 대화에서 장소를 제안합니다. 확정된 일정과 영수증 정산을 같은 약속에서 확인합니다.</p></article>
+      <article class="block highlight"><h3>첫 유료 고객</h3><p>반복 회식·손님 접대·소규모 행사를 준비하는 담당자부터 검증합니다. 지역을 좁혀 행사 운영료와 단체 예약 제휴를 먼저 판매합니다.</p></article>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="section-head"><p class="eyebrow">주요 기능</p><h2>장소 제안부터 기록까지 이어지는 흐름</h2></div>
+    <div class="grid two">
+      <article class="block"><div class="tags"><span class="tag">공개 웹</span></div><h3>발견·저장·일정 생성</h3><p>업종, 후기 순위, 거리로 장소를 비교합니다. 보관함에서 음식점·카페·숙소·랜드마크를 골라 새 약속·여행을 만들거나 기존 모임에 제안합니다.</p></article>
+      <article class="block"><div class="tags"><span class="tag">공개 웹</span><span class="tag open">실제 AI 로컬 검증</span></div><h3>AI 초안·대화 요약·검색</h3><p>장소 추천, 모임·여행 초안의 진입점과 약속의 직접 선택·추천 경로를 제공했습니다. 대화방에서 검색, 요약 진입, 장소 카드 상세를 열 수 있습니다.</p></article>
+      <article class="block"><div class="tags"><span class="tag">공개 웹</span><span class="tag open">실시간 경로 연동 확인 필요</span></div><h3>동선과 후기를 다음 만남에</h3><p>여행 DAY별 경로를 재생하고, 장소 상세에서 길찾기를 엽니다. 모임에는 사진 후기, 앨범 댓글과 대댓글을 남길 수 있습니다.</p></article>
+      <article class="block"><div class="tags"><span class="tag">공개 시연</span></div><h3>기업 행사·단체 견적·공동 비용</h3><p>인원·예산을 입력해 견적을 비교하고 선택한 장소를 일정에 반영합니다. 영수증을 추가해 지출·예치금·개인 부담액을 확인합니다.</p></article>
+    </div>
+    <p class="aside">공개판의 추천은 등록 장소 기반이며, 요약 시연은 예시 대화를 사용합니다. 실제 AI 모델은 로컬에서 장소 추천과 대화 요약을 검증했습니다. 인앱 실시간 길찾기와 업체 견적·결제의 실거래 운영은 공급사 연동 및 현장 검증이 필요합니다.</p>
+  </section>
+
+  <section id="timeline">
+    <div class="section-head"><p class="eyebrow">한 달 개발</p><h2>2026년 11월 2일–12월 1일 작업 기록</h2></div>
+    <ol class="timeline">
+      <li><time datetime="2026-11-02">11.02–11.08</time><div><h3>고객 앱과 관리자 웹 공개 기반</h3><p>고객 화면과 관리자 웹을 함께 배포할 수 있게 정리하고, 모임 기능을 공개판에 이어 붙일 기반을 마련했습니다.</p><div class="refs"><a href="https://github.com/giry02/spotlog/commit/d972ea6">배포 소스</a></div></div></li>
+      <li><time datetime="2026-11-09">11.09–11.15</time><div><h3>모임을 찾고 운영하는 화면</h3><p>홈의 모임 발견과 카테고리를 손보고, 모임 홈·약속·게시판·앨범·대화를 구성했습니다. 멤버 기록과 내 모임을 연결하고 여행 진입을 정리했습니다.</p><div class="refs"><a href="https://github.com/giry02/spotlog/commit/07adbae">공개판 변경</a><a href="https://github.com/giry02/spotlog/commit/4786e37">모임·여행 작업</a></div></div></li>
+      <li><time datetime="2026-11-16">11.16–11.22</time><div><h3>어디 갈까와 보관함을 만들기 흐름에 연결</h3><p>저장한 장소를 약속·여행에 다시 쓰도록 연결했습니다. AI 진입, 추천 순위·거리 비교, 내 동네와 간단한 등록 흐름을 추가했습니다.</p><div class="refs"><a href="https://github.com/giry02/spotlog/commit/ae2d668">보관함 연동</a><a href="https://github.com/giry02/spotlog/commit/9c99227">장소 비교</a><a href="https://github.com/giry02/spotlog/commit/80aca45">내 동네·간편 등록</a></div></div></li>
+      <li><time datetime="2026-11-23">11.23–11.29</time><div><h3>대화 편의와 공개 시연</h3><p>대화 검색·요약, 사진이 있는 장소 제안 카드, 사진 후기와 댓글을 연결했습니다. 스팟인모임으로 이름을 바꾸고 후기·광고·영수증 정산 시연을 배포했습니다.</p><div class="refs"><a href="https://github.com/giry02/spotlog/commit/50413b2">AI·대화</a><a href="https://github.com/giry02/spotlog/commit/82eaca5">대화 장소 카드</a><a href="https://github.com/giry02/spotlog/commit/f35a9fa">시연 배포</a></div></div></li>
+      <li><time datetime="2026-11-30">11.30–12.01</time><div><h3>기업 행사·단체 견적과 목적지까지의 동선</h3><p>기업 행사와 단체 견적을 연결하고, 약속에서 장소 추천을 받거나 직접 선택할 수 있게 했습니다. 여행 DAY별 지도 재생과 폴드7 하단 여백 수정 빌드도 작업했습니다.</p><div class="refs"><a href="https://github.com/giry02/spotlog/commit/b012905">기업 행사·견적</a><a href="https://github.com/giry02/spotlog/commit/2f44500">DAY별 이동</a><a href="https://github.com/giry02/spotlog/actions/runs/46576832871">최신 웹 배포 기록</a></div></div></li>
+    </ol>
+  </section>
+
+  <section id="market">
+    <div class="section-head"><p class="eyebrow">경쟁 서비스 비교</p><h2>공개 규모와 서비스별 강점</h2><p>활성 이용자, 누적 다운로드, 일 방문자, 기업 고객 수는 집계 대상과 기간이 다릅니다. 스팟인모임의 월 활성 인원은 아래 수익 시뮬레이션에서 별도로 가정했습니다.</p></div>
+    <div class="table-wrap stack">
+      <table>
+        <caption class="visually-hidden">경쟁 서비스의 공식 공개 규모, 강점과 스팟인모임의 과제</caption>
+        <colgroup><col style="width:13%"><col style="width:31%"><col style="width:25%"><col style="width:31%"></colgroup>
+        <thead><tr><th scope="col">서비스</th><th scope="col">공개 규모와 기준</th><th scope="col">경쟁 강점</th><th scope="col">스팟인모임의 기회와 약점</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">당근모임</th><td data-label="공개 규모">모임 월간 활성 이용자 <strong>1,000만 명 돌파</strong> · 2026년 상반기 <span class="refs"><a href="https://about.daangn.com/company/pr/archive/%EB%8B%B9%EA%B7%BC%EB%AA%A8%EC%9E%84-mau-1%EC%B2%9C%EB%A7%8C-%EB%8F%8C%ED%8C%8C-%EC%A7%80%EC%97%AD-%EC%BB%A4%EB%AE%A4%EB%8B%88%ED%8B%B0-%EC%9D%BC%EC%83%81-%EB%90%90%EB%8B%A4/">당근 발표</a></span></td><td data-label="강점">동네 모임을 찾고 가까운 일정에 참여하기 쉽습니다. 후기와 지역 이용자 기반이 강합니다.</td><td data-label="우리 과제">지역 모임 밀도가 약한 초기에는 기존 단체가 바로 쓸 수 있도록 합니다. 후보가 실제 약속으로 이어지는 비율을 측정합니다.</td></tr>
+          <tr><th scope="row">소모임</th><td data-label="공개 규모">개발사 소개 <strong>500만 다운로드·주 1.4만 정모</strong> · 집계 시점과 MAU 미공개 <span class="refs"><a href="https://play.google.com/store/apps/details?hl=ko&amp;id=com.friendscube.somoim">개발사 앱 소개</a></span></td><td data-label="강점">세분화된 취미 카테고리, 멤버 모집, 주기적인 정모와 클래스 운영.</td><td data-label="우리 과제">취미별 공개 모임 추천 품질은 활동 공급에 달려 있습니다. 가족·친구의 1회 약속과 반복 모임의 일정 복제를 먼저 검증합니다.</td></tr>
+          <tr><th scope="row">카카오 오픈채팅</th><td data-label="공개 규모">오픈채팅 탭 <strong>일 방문 1,000만 명</strong> · 2023년 8월 발표 <span class="refs"><a href="https://www.kakaocorp.com/page/detail/10584">카카오 실적 발표</a><a href="https://www.kakaocorp.com/page/detail/12056?lang=KOR">채팅 AI 발표</a></span></td><td data-label="강점">익숙한 초대와 실시간 대화. 카카오톡 채팅방에 AI 도구도 제공됩니다.</td><td data-label="우리 과제">대화 이동 비용이 큽니다. 요약에서 장소 확정·담당자·준비물로 바로 이어졌을 때 월 재사용이 늘어나는지 봅니다.</td></tr>
+          <tr><th scope="row">NOL·구 트리플</th><td data-label="공개 규모">구 트리플 <strong>누적 회원 1,000만 명 돌파</strong> · 2024년 실적. 2026년 11월 NOL 통합 <span class="refs"><a href="https://www.yanoljagroup.com/ko/press_release/view?id=1468">회원 발표</a><a href="https://play.google.com/store/apps/details?hl=ko&amp;id=com.titicacacorp.triple">통합 공지</a></span></td><td data-label="강점">AI를 활용한 일정과 예약 연결. NOL 여행 일정은 출시 6개월간 21만 건 생성됐습니다. <span class="refs"><a href="https://www.yanoljagroup.com/ko/press_release/view?id=1541">일정 생성 발표</a></span></td><td data-label="우리 과제">예약 재고와 제휴 밀도는 초기 제약입니다. 함께 후보를 정하고 DAY 동선을 공유하며 공동 비용을 마감하는 흐름을 검증합니다.</td></tr>
+          <tr><th scope="row">Perk</th><td data-label="공개 규모">글로벌 <strong>기업 고객 1.2만 곳 초과</strong> · 2026년 9월 <span class="refs"><a href="https://www.perk.com/press-release/perk-brings-award-winning-spend-platform-to-the-us-its-fastest-growing-region/">기업 고객 발표</a></span></td><td data-label="강점">기업 행사·참가 관리·단체 견적과 비용 운영. <span class="refs"><a href="https://support.perk.com/hc/en-us/articles/24880892927004-Request-quotes-for-group-bookings-for-an-event">단체 견적 안내</a></span></td><td data-label="우리 과제">연락이 닿는 지역 파트너부터 확보하고, 소규모 회식·영업 미팅의 견적 처리 속도와 재구매를 봅니다.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="aside"><strong>우리가 입증할 차이</strong>　“지역·인원·예산 입력 → 후보 비교 → 일정 확정 → 동선 공유 → 영수증 정산”을 한 약속에서 처리합니다. 기존 방식과 준비 시간, 견적 확정률, 30일 재사용률을 비교합니다.</p>
+    <div class="grid two split">
+      <article class="block"><h3>경쟁 서비스에서 배울 점</h3><p>발견은 당근의 지역 밀도와 소모임의 취미 분류를, 초대와 대화는 카카오의 익숙함을 기준으로 봅니다. 여행 정보와 예약은 NOL, 반복 기업 행사의 운영은 Perk에서 배울 수 있습니다.</p></article>
+      <article class="block"><h3>우리의 강점 후보와 운영 부담</h3><p>확정한 장소와 동선을 사진 후기·정산과 함께 남기면 다음 약속에서 준비를 반복하는 시간을 줄일 수 있습니다. 그 효과는 지역별 장소 데이터 품질, 업체의 견적 응답, 참여자의 합의·정산 사용률에 달려 있습니다.</p></article>
+    </div>
+  </section>
+
+  <section id="business">
+    <div class="section-head"><p class="eyebrow">수익모델</p><h2>행사 한 건을 유료로 운영하고, 반복 계약으로 키웁니다</h2><p>가격과 수수료는 파일럿에서 검증할 조건입니다. 사용자 기능의 사용 빈도와 기업의 지불 의사를 따로 확인합니다.</p></div>
+    <div class="table-wrap stack">
+      <table>
+        <caption class="visually-hidden">수익모델별 구매 대상, 제공 가치, 월 매출 산식과 가정 단가</caption>
+        <colgroup><col style="width:16%"><col style="width:29%"><col style="width:35%"><col style="width:20%"></colgroup>
+        <thead><tr><th scope="col">상품</th><th scope="col">구매자와 가치</th><th scope="col">월 매출 산식</th><th scope="col">판매 순서</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">기업 행사 운영</th><td data-label="구매자와 가치">총무·영업 담당자. 참가 안내, AI 초안, 견적 선택, 영수증 정산표를 한 행사에 연결.</td><td data-label="월 매출 산식">유료 행사 수 × <strong>49,000원</strong></td><td data-label="판매 순서">첫 유료 검증</td></tr>
+          <tr><th scope="row">단체 예약 제휴</th><td data-label="구매자와 가치">식당·숙소·체험 업체. 날짜·인원·예산이 있는 단체 요청을 받고 실제 방문을 확보.</td><td data-label="월 매출 산식">이용 완료 예약 거래액 × <strong>6%</strong>. 업체 수납 후 정산 청구를 가정.</td><td data-label="판매 순서">행사 운영과 함께 시작</td></tr>
+          <tr><th scope="row">숙소 QR 이용료</th><td data-label="구매자와 가치">호텔·숙소. 투숙객에게 주변 코스, 단체 식사 후보, 동선과 안내를 공유.</td><td data-label="월 매출 산식">유료 지점 수 × <strong>월 79,000원</strong></td><td data-label="판매 순서">권역 운영에서 다점포 계약으로 확대</td></tr>
+          <tr><th scope="row">유료 모임·코스</th><td data-label="구매자와 가치">가이드·클래스 주최자. 신청 확인, 참가 관리와 티켓 정산.</td><td data-label="월 매출 산식">이용 완료 티켓 거래액 × <strong>10%</strong>. 평균 티켓 25,000원 가정.</td><td data-label="판매 순서">파트너 공급 확보 후</td></tr>
+          <tr><th scope="row">지역 업체 광고</th><td data-label="구매자와 가치">지역 업체. 검색 결과 사이에 광고 표시와 한 줄 안내를 쓰고 상세 열람·문의 성과를 확인.</td><td data-label="월 매출 산식">예시로 20곳 × 15만 원 = <strong>월 추가 매출 300만 원</strong>. 추가 영업·운영비 차감 전.</td><td data-label="판매 순서">지역 검색 트래픽 확인 후</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="grid three split">
+      <article class="block"><h3>첫 지역에서 유료 행사 검증</h3><p>한 구의 회식·방문 행사부터 운영합니다. 담당자 처리 시간과 유료 재의뢰를 확인합니다.</p></article>
+      <article class="block"><h3>권역 안에서 지점 반복매출</h3><p>확정 이력이 있는 식당·숙소를 제휴처로 묶습니다. 숙소 QR 월 이용료와 단체 예약 매출을 함께 만듭니다.</p></article>
+      <article class="block"><h3>다지역에서 다점포 계약</h3><p>호텔 체인·행사 대행사에 여러 지점을 묶어 판매합니다. 예약 전환, 비용 회수, 지점 재계약이 확인된 지역부터 확장합니다.</p></article>
+    </div>
+  </section>
+
+  <section id="simulation">
+    <div class="section-head"><p class="eyebrow">월간 시뮬레이션</p><h2>1,000명 검증에서 12만 명 다지역 운영까지</h2><p>월 단위 가정입니다. MAU는 한 달 중 서비스를 사용한 고유 인원으로 정의합니다. 아래 행사는 기업 유료 행사이고, 참석 연인원은 행사 수에 평균 참가 인원을 곱한 값입니다.</p></div>
+    <div class="grid three">
+      <article class="scale"><small>초기 검증 · 월 활성 1,000명</small><strong>매출 185.1만 원</strong><p class="loss">영업 추정 −253.3만 원</p><p>월 주최자 100명 · 결제 기업 8곳</p><p>기업 행사 20건 · 참석 연인원 160명</p></article>
+      <article class="scale middle"><small>권역 운영 · 월 활성 15,000명</small><strong>매출 2,198.5만 원</strong><p class="gain">영업 추정 +302만 원</p><p>월 주최자 1,500명 · 결제 기업 80곳</p><p>기업 행사 220건 · 참석 연인원 2,640명</p></article>
+      <article class="scale"><small>다지역 확장 · 월 활성 120,000명</small><strong>매출 1억 8,365만 원</strong><p class="gain">영업 추정 +7,690만 원</p><p>월 주최자 12,000명 · 결제 기업 600곳</p><p>기업 행사 1,800건 · 참석 연인원 28,800명</p></article>
+    </div>
+    <div class="simulator">
+      <h3>판매량과 단가를 바꿔 월 손익 확인</h3>
+      <p class="intro">기준값을 고른 후 숫자를 수정하면 매출, 결제 수수료, 운영비가 바로 계산됩니다.</p>
+      <div class="presets" aria-label="가정 규모 선택"><button class="preset" type="button" data-scenario="pilot" aria-pressed="false">초기 검증</button><button class="preset" type="button" data-scenario="regional" aria-pressed="true">권역 운영</button><button class="preset" type="button" data-scenario="growth" aria-pressed="false">다지역 확장</button></div>
+      <form id="model" aria-label="월간 손익 입력">
+        <div class="inputs">
+          <label>월 활성 이용자(명)<input name="mau" type="number" min="0" max="10000000" step="1" value="15000" required></label>
+          <label>유료 기업 행사(건)<input name="events" type="number" min="0" max="100000" step="1" value="220" required></label>
+          <label>이용 완료 단체 예약(건)<input name="bookings" type="number" min="0" max="100000" step="1" value="180" required></label>
+          <label>단체 예약 평균 금액(원)<input name="bookingAmount" type="number" min="0" max="100000000" step="1" value="550000" required></label>
+          <label>유료 숙소 QR(지점)<input name="qr" type="number" min="0" max="100000" step="1" value="35" required></label>
+          <label>이용 완료 티켓(매)<input name="tickets" type="number" min="0" max="1000000" step="1" value="1000" required></label>
+          <label>월 고정비(만원)<input name="fixedCost" type="number" min="0" max="1000000" step="1" value="1400" required></label>
+        </div>
+        <details class="rates">
+          <summary>상품 단가와 결제 수수료 조정</summary>
+          <div class="inputs">
+            <label>기업 행사료(원)<input name="eventPrice" type="number" min="0" max="10000000" step="1" value="49000" required></label>
+            <label>단체 예약 수수료(%)<input name="bookingRate" type="number" min="0" max="100" step=".01" value="6" required></label>
+            <label>숙소 QR 월료(원)<input name="qrPrice" type="number" min="0" max="10000000" step="1" value="79000" required></label>
+            <label>평균 티켓가(원)<input name="ticketPrice" type="number" min="0" max="10000000" step="1" value="25000" required></label>
+            <label>티켓 판매 수수료(%)<input name="ticketRate" type="number" min="0" max="100" step=".01" value="10" required></label>
+            <label>티켓 결제 PG율(%)<input name="pgRate" type="number" min="0" max="100" step=".01" value="3.4" required></label>
+          </div>
+        </details>
+      </form>
+      <p class="status" id="model-status" role="status"></p>
+      <div class="result-region" role="region" aria-label="월간 손익 결과">
+        <div class="kpis">
+          <div class="kpi">예약·티켓 거래액 <output id="gmv">124,000,000원</output></div>
+          <div class="kpi">플랫폼 매출 <output id="revenue">21,985,000원</output></div>
+          <div class="kpi">영업 추정 <output id="profit" class="gain" aria-live="polite">3,020,000원</output></div>
+        </div>
+        <div class="table-wrap">
+          <table class="sim-results">
+            <caption class="visually-hidden">월 매출과 비용 산출 내역</caption>
+            <colgroup><col style="width:61%"><col style="width:39%"></colgroup>
+            <thead><tr><th scope="col">월 산출 내역</th><th scope="col" style="text-align:right">금액</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">기업 행사 운영료</th><td><output id="eventRevenue">10,780,000원</output></td></tr>
+              <tr><th scope="row">단체 예약 수수료</th><td><output id="bookingRevenue">5,940,000원</output></td></tr>
+              <tr><th scope="row">숙소 QR 월 이용료</th><td><output id="qrRevenue">2,765,000원</output></td></tr>
+              <tr><th scope="row">유료 티켓 판매 수수료</th><td><output id="ticketRevenue">2,500,000원</output></td></tr>
+              <tr><th scope="row">티켓 결제 PG 비용</th><td><output id="paymentCost">850,000원</output></td></tr>
+              <tr><th scope="row">AI·지도·사진 저장</th><td><output id="usageCost">1,500,000원</output></td></tr>
+              <tr><th scope="row">행사·예약·숙소·티켓 건별 운영</th><td><output id="supportCost">2,615,000원</output></td></tr>
+              <tr class="total"><th scope="row">변동비 합계</th><td><output id="variableCost">4,965,000원</output></td></tr>
+              <tr><th scope="row">매출에서 변동비를 뺀 공헌이익</th><td><output id="contribution">17,020,000원</output></td></tr>
+              <tr><th scope="row">월 고정비</th><td><output id="fixed">14,000,000원</output></td></tr>
+              <tr><th scope="row">현재 판매량의 50%일 때 영업 추정</th><td><output id="halfProfit">−6,240,000원</output></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">50% 계산은 행사·예약·QR·티켓 판매량만 줄이고 월 활성 이용자와 고정비를 유지합니다. 반 건과 같은 소수는 민감도 계산에 한해 평균 판매량으로 반영합니다.</p>
+      </div>
+    </div>
+    <div class="grid two split">
+      <article class="block"><h3>비용의 범위</h3>
+        <ul>
+          <li><strong>고정비</strong> 월 400 / 1,400 / 6,500만 원. 인건비 320 / 1,100 / 5,100만 원, 기본 인프라 50 / 100 / 400만 원, 지역 영업·고정 운영 30 / 200 / 1,000만 원입니다.</li>
+          <li><strong>운영 인력 가정</strong> 초기 1명 상당(제품·운영), 권역 3명 상당(개발·운영·영업), 다지역 12명 상당(제품·개발·제휴·고객지원). 창업자 기여와 외주를 합친 월 투입 가정입니다.</li>
+          <li><strong>변동비</strong> 이용자 1명당 AI·지도·저장 100원. 행사 8,000원, 예약 2,000원, 숙소 QR 7,000원, 티켓 250원의 추가 지원비입니다. PG는 티켓 전체 거래액에 적용합니다. <a href="https://www.tosspayments.com/about/fee">토스페이먼츠 공개 요율</a></li>
+        </ul>
+      </article>
+      <article class="block highlight"><h3>권역 운영에서 확인할 손익분기점</h3>
+        <p>행사 1건의 운영료 49,000원에서 건별 지원비 8,000원을 빼면 공통 비용 전 41,000원이 남습니다. 예약·숙소 QR·티켓 판매량이 같다면 <strong>기업 유료 행사 월 147건</strong>이 필요합니다. 네 채널이 같은 비율로 움직이는 경우 기준 판매량의 약 84%에 도달해야 합니다.</p>
+        <p class="note">권역 기본값은 월 +302만 원, 판매량 절반이면 월 −624만 원입니다. 광고는 모든 기본 시나리오에서 0원입니다. 광고 수입은 별도 계약 검증 후 추가합니다.</p>
+      </article>
+    </div>
+    <p class="note">수치 전체는 가정이며 매출과 비용은 부가세 제외 기준입니다. 완료된 거래 기준으로 수수료를 계산하며, 기업 행사와 숙소 QR은 계좌이체·청구서 수납을 가정합니다. 법인세, 금융비용, 환불 손실, 초기 구축비는 별도입니다. 실제 계약 요율, 환불 정책과 사용량 단가는 계약·운영 데이터로 교체합니다.</p>
+  </section>
+
+  <section id="settlement">
+    <div class="section-head"><p class="eyebrow">수수료와 정산</p><h2>참가비 장부와 플랫폼 수익을 따로 계산합니다</h2><p>아래는 운영 방식을 설명하는 가정입니다. 시연 화면에서는 영수증과 송금 완료 상태를 장부에 기록합니다.</p></div>
+    <div class="grid two">
+      <article class="block">
+        <h3>회식 8명 공동비용 · 1인 6만 원</h3>
+        <ul>
+          <li>계획 예산 <strong>56만 원</strong> = 8명 × 7만 원. 미리 받은 예치금 <strong>32만 원</strong> = 8명 × 4만 원.</li>
+          <li>식사 42만 원과 교통 6만 원을 기록하면 실지출은 <strong>48만 원</strong>, 예산 잔액은 <strong>8만 원</strong>입니다.</li>
+          <li>균등 부담 1인 6만 원에서 예치금 4만 원을 반영하면 각자 2만 원이 추가 부담입니다. 총무가 차액 16만 원을 먼저 냈다면 나머지 7명은 총무에게 각 2만 원을 보냅니다.</li>
+        </ul>
+      </article>
+      <article class="block">
+        <h3>유료 티켓 25,000원 · 공헌이익 1,400원</h3>
+        <p>업체 정산 22,500원, 플랫폼 수수료 매출 2,500원입니다. 총 결제액에 대한 PG 비용 850원과 건별 지원비 250원을 차감하면 1,400원이 남습니다. 월 공통 비용 차감 전 금액입니다.</p>
+        <p class="note">단체 예약 55만 원을 업체가 직접 수납하면, 6%로 33,000원을 청구합니다. 지원비 2,000원 차감 후 31,000원이 남습니다. 플랫폼이 55만 원을 직접 결제 처리할 경우 PG 비용 18,700원을 더 차감해 12,300원이 남습니다. <a href="https://docs.tosspayments.com/resources/glossary/settlement">PG 정산 안내</a></p>
+      </article>
+    </div>
+    <p class="aside">회비·예치금·업체 지급액은 플랫폼 매출 집계에서 제외합니다. 업체 지급 시점과 수수료 부담 주체는 계약에 따라 정합니다.</p>
+  </section>
+
+  <section id="demo">
+    <div class="section-head"><p class="eyebrow">발표 시연 순서</p><h2>8분 안에 사용 흐름과 유료화 가능성을 보여줍니다</h2><p>공개 시연 탭에서 가상 데이터로 시작합니다. 기업 행사와 단체 견적은 같은 탭에서 진행해야 입력한 조건이 이어집니다.</p></div>
+    <ol class="demo steps">
+      <li class="step"><h3>장소 발견과 추천 근거 · 1분</h3><p>웨이브온커피의 한 줄 평가, 사진 후기와 대댓글을 열고 순위 기준을 바꿉니다. 광고 화면에서 표시와 한 줄 문구를 확인합니다.</p><a class="demo-link" target="_blank" rel="noopener" href="https://giry02.github.io/spotlog/rehearsal/?v=appointment-ai-20261201#reviews">후기·장소 순위</a><a class="demo-link" target="_blank" rel="noopener" href="https://giry02.github.io/spotlog/rehearsal/?v=appointment-ai-20261201#ads">광고 화면</a></li>
+      <li class="step"><h3>가족여행에서 장소와 동선 공유 · 1분 30초</h3><p>로그인한 시연 계정으로 가족 약속에 들어갑니다. 보관함의 두 장소를 제안하고, 채팅의 핀을 눌러 상세를 확인합니다. 대화 검색에 ‘부산역’을 넣어 만남 장소를 찾고 DAY를 바꿔 지도 흐름을 보여줍니다.</p><a class="demo-link" target="_blank" rel="noopener" href="https://giry02.github.io/spotlog/?v=2c35766#activity-family-next">가족 약속 · 로그인 후</a><a class="demo-link" target="_blank" rel="noopener" href="https://giry02.github.io/spotlog/rehearsal/?routeDemo=sk-c#route-days">DAY별 지도 시연</a></li>
+      <li class="step"><h3>기업 행사 AI 초안과 단체 견적 · 3분</h3><p>기업 고객 방문을 열어 8명, 1인 7만 원을 넣습니다. AI 장소 추천 시연에서 후보를 확인한 뒤 ‘단체 견적 비교’를 엽니다. 한 곳을 골라 ‘기업 행사로 가져가기’를 누르고 견적을 일정에 반영합니다. 대화 요약으로 준비물도 확인합니다.</p><a class="demo-link" target="_blank" rel="noopener" href="https://giry02.github.io/spotlog/rehearsal/?v=appointment-ai-20261201#company-event">기업 행사 시작</a><a class="demo-link" target="_blank" rel="noopener" href="https://giry02.github.io/spotlog/rehearsal/?v=appointment-ai-20261201#group-quotes">단체 견적 단독 보기</a></li>
+      <li class="step"><h3>영수증과 정산 흐름 · 1분 30초</h3><p>샘플 영수증 6만 원을 추가해 총 지출 18만 4천 원, 남은 예산 3만 6천 원, 1인 부담 9만 2천 원을 확인합니다. 예치금 반영 후 각자 송금 금액을 보여줍니다.</p><a class="demo-link" target="_blank" rel="noopener" href="https://giry02.github.io/spotlog/rehearsal/?v=appointment-ai-20261201#settlement">영수증 정산 시연</a></li>
+      <li class="step"><h3>월 손익과 확장 판단 · 1분</h3><p>초기·권역·다지역의 매출과 영업 추정을 비교합니다. 권역 가정에서 기업 행사 220건을 147건으로 내려 손익분기점을 확인합니다.</p><a class="demo-link" href="#simulation">월 시뮬레이션</a></li>
+    </ol>
+    <div class="decision">
+      <h3>다음 달 확인할 목표</h3>
+      <ol>
+        <li><strong>한 권역에서 파일럿</strong> 담당 기업 5곳과 업체 10곳을 접촉해 유료 행사 최소 5건을 운영하고 실제 견적 응답 시간과 준비 시간을 기록합니다.</li>
+        <li><strong>재사용 확인</strong> 첫 결제 기업 중 30일 내 재예약·재의뢰를 추적합니다. 운영료 수납, 예약 수수료, 지원 시간을 건별로 확인합니다.</li>
+        <li><strong>확장 여부 결정</strong> 추가 운영비를 반영한 공헌이익이 양수이고 재의뢰가 확인되면 같은 권역 호텔 두 곳에 QR을 적용합니다. 공개 AI 서버 연결, 실시간 지도, 견적·결제 운영 요건을 함께 확인합니다.</li>
+      </ol>
+    </div>
+  </section>
+  <footer>스팟인모임 · 2026.12.02 중간보고 · 공개 수치는 링크된 기관·개발사 발표, 사업 수치는 내부 검증을 위한 가정</footer>
+</main>
+<script>
+'use strict'
+const rates = { eventPrice: 49000, bookingRate: 6, qrPrice: 79000, ticketPrice: 25000, ticketRate: 10, pgRate: 3.4 }
+const scenarios = {
+  pilot: { mau: 1000, events: 20, bookings: 15, bookingAmount: 450000, qr: 4, tickets: 60, fixedCost: 400 },
+  regional: { mau: 15000, events: 220, bookings: 180, bookingAmount: 550000, qr: 35, tickets: 1000, fixedCost: 1400 },
+  growth: { mau: 120000, events: 1800, bookings: 1300, bookingAmount: 650000, qr: 250, tickets: 10000, fixedCost: 6500 }
+}
+const form = document.getElementById('model')
+const inputs = Array.from(form.querySelectorAll('input'))
+const presets = Array.from(document.querySelectorAll('[data-scenario]'))
+const number = new Intl.NumberFormat('ko-KR')
+const toWon = amount => number.format(amount).replace('-', '−') + '원'
+const rateToAmount = (base, percent) => Math.round(base * (percent / 100))
+
+function calculate(value, sales = 1) {
+  const events = value.events * sales
+  const bookings = value.bookings * sales
+  const qr = value.qr * sales
+  const tickets = value.tickets * sales
+  const bookingGmv = bookings * value.bookingAmount
+  const ticketGmv = tickets * value.ticketPrice
+  const eventRevenue = events * value.eventPrice
+  const bookingRevenue = rateToAmount(bookingGmv, value.bookingRate)
+  const qrRevenue = qr * value.qrPrice
+  const ticketRevenue = rateToAmount(ticketGmv, value.ticketRate)
+  const revenue = Math.round(eventRevenue + bookingRevenue + qrRevenue + ticketRevenue)
+  const paymentCost = rateToAmount(ticketGmv, value.pgRate)
+  const usageCost = value.mau * 100
+  const supportCost = events * 8000 + bookings * 2000 + qr * 7000 + tickets * 250
+  const variableCost = Math.round(paymentCost + usageCost + supportCost)
+  const contribution = revenue - variableCost
+  const fixed = value.fixedCost * 10000
+  return { gmv: bookingGmv + ticketGmv, revenue, eventRevenue, bookingRevenue, qrRevenue, ticketRevenue,
+    paymentCost, usageCost, supportCost, variableCost, contribution, fixed, profit: contribution - fixed }
+}
+
+function render() {
+  const status = document.getElementById('model-status')
+  if (!form.checkValidity()) {
+    status.textContent = '비어 있거나 허용 범위를 벗어난 항목을 확인해 주세요. 아래에는 직전 계산 결과가 표시됩니다.'
+    return
+  }
+  status.textContent = ''
+  const value = Object.fromEntries(inputs.map(input => [input.name, input.valueAsNumber]))
+  const result = calculate(value)
+  result.halfProfit = calculate(value, 0.5).profit
+  Object.entries(result).forEach(([key, amount]) => {
+    const output = document.getElementById(key)
+    output.textContent = toWon(amount)
+    if (key === 'profit' || key === 'halfProfit') {
+      output.classList.toggle('loss', amount < 0)
+      output.classList.toggle('gain', amount > 0)
+    }
+  })
+}
+
+presets.forEach(button => {
+  button.addEventListener('click', () => {
+    const selected = { ...scenarios[button.dataset.scenario], ...rates }
+    inputs.forEach(input => { input.value = selected[input.name] })
+    presets.forEach(item => item.setAttribute('aria-pressed', String(item === button)))
+    render()
+  })
+})
+form.addEventListener('input', () => {
+  presets.forEach(button => button.setAttribute('aria-pressed', 'false'))
+  render()
+})
+form.addEventListener('submit', event => event.preventDefault())
+document.getElementById('print').addEventListener('click', () => window.print())
+render()
+</script>
+</body>
+</html>

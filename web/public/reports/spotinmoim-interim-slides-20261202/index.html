@@ -1,0 +1,832 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스팟인모임 개발 중간보고 · 2026.12.02</title>
+<style>
+:root{color-scheme:light;--ink:#18263b;--muted:#47617e;--deep:#102238;--blue:#245990;--pale:#eaf2f9;--line:#cbd9e7;--sand:#fff3da;--amber:#78500f;--positive:#286448;--negative:#a73a36}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#e5ebf2;color:var(--ink);font:20px/1.45 "Pretendard","Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,h3,p,ul,ol,figure,dl{margin:0}
+button,input{font:inherit}
+button,a{touch-action:manipulation}
+a{color:var(--blue);text-underline-offset:.18em}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #a65b04;outline-offset:3px}
+button{cursor:pointer}
+button[disabled]{cursor:default;opacity:.43}
+[hidden]{display:none!important}
+.toolbar{position:sticky;z-index:2;top:0;background:#f8fafdeF;border-bottom:1px solid #c4d1e0;backdrop-filter:blur(5px)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;width:min(100% - 28px,1280px);margin-inline:auto}
+.brand{font-size:15px;font-weight:850}
+.controls{display:flex;align-items:center;gap:6px}
+.controls button,.pager button{background:white;color:var(--ink);border:1px solid #b7cadf;border-radius:7px;padding:7px 10px;min-height:42px;font-size:13px;font-weight:800}
+.controls button:hover,.pager button:hover:not(:disabled){background:var(--pale)}
+.viewer{padding:14px 12px 8px}
+.stage{position:relative;width:min(100%, 1280px, calc((100dvh - 136px) * 16 / 9));aspect-ratio:16/9;margin-inline:auto;--zoom:1}
+.slide{position:absolute;top:0;left:0;width:1280px;height:720px;transform:scale(var(--zoom));transform-origin:left top;background:white;box-shadow:0 9px 42px #132f5126;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:20px;padding:34px 56px 28px;border-top:6px solid var(--blue)}
+.slide header{min-width:0}
+.slide h2{font-size:47px;line-height:1.09;letter-spacing:-.05em;margin:5px 0 10px}
+.slide :is(h1,h2)[tabindex="-1"]{outline:none}
+.kicker{color:var(--blue);font-size:15px;font-weight:850}
+.slide header>p:last-child{color:var(--muted);font-size:20px}
+.slide-body{min-height:0;min-width:0}
+.foot{border-top:1px solid var(--line);min-height:29px;padding-top:8px;display:flex;align-items:baseline;justify-content:space-between;gap:20px;color:var(--muted);font-size:14px}
+.page-no{margin-left:auto;font-weight:850;letter-spacing:.025em;white-space:nowrap}
+.note{font-size:15px;color:var(--muted)}
+.positive{color:var(--positive)}
+.negative{color:var(--negative)}
+.lead{font-size:24px;color:var(--muted)}
+.slides-grid,.cols,.trio,.two-even,.split-evidence,.phones{min-height:0;min-width:0;display:grid;align-items:start;gap:20px}
+.trio,.phones{grid-template-columns:repeat(3,minmax(0,1fr))}
+.two-even{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cols{grid-template-columns:1fr 1fr}
+.split-evidence{height:100%;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px;align-items:stretch}
+.split-evidence.reverse{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr)}
+.landscape .split-evidence{grid-template-columns:minmax(0,1.75fr) minmax(0,1fr)}
+.panel{padding:22px;background:var(--pale);border-top:3px solid var(--blue);min-width:0}
+.panel h3,.reasons h3{font-size:24px;line-height:1.22;letter-spacing:-.025em}
+.panel p,.reasons p{margin-top:6px;font-size:19px}
+.panel li,.reasons li{font-size:18px;line-height:1.42}
+.panel ul,.reasons ul{margin-top:12px;padding-left:1.18em}
+.panel li+li,.reasons li+li{margin-top:8px}
+.strip{padding:14px 17px;background:var(--pale);border-left:3px solid var(--blue);color:var(--muted);font-size:18px;line-height:1.43}
+.stack{height:100%;display:grid;align-content:start;gap:15px}
+.reasons{min-height:0;display:grid;align-content:center;gap:14px}
+.reasons article{border-top:1px solid var(--line);padding-top:10px}
+.reasons article:first-child{border:0;padding-top:0}
+.deck-links{display:flex;gap:8px;flex-wrap:wrap}
+.action{display:inline-flex;align-items:center;min-height:37px;border:1px solid #b6cbdf;color:var(--blue);background:white;text-decoration:none;border-radius:5px;padding:5px 9px;font-size:15px;font-weight:850}
+.action:hover{background:var(--pale)}
+.evidence{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:stretch;gap:4px;min-width:0;min-height:0}
+.evidence img{width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;object-position:center;border:1px solid var(--line);background:#f8fafc;border-radius:6px}
+.capture{display:block;min-width:0;min-height:0;width:100%;height:100%;border:0;padding:0;background:transparent;cursor:zoom-in}
+.capture:hover img{border-color:var(--blue)}
+.evidence figcaption{text-align:center;color:var(--muted);font-size:15px;font-weight:750}
+.phones,.screens-pair{height:100%;align-items:stretch;gap:12px;display:grid;min-height:0;min-width:0}
+.screens-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.phones{align-items:center}
+.phones .evidence{height:min(100%,388px)}
+.screens-pair .evidence img,.phones .evidence img{object-fit:contain}
+.evidence.single img{object-fit:contain}
+.cover{background:var(--deep);color:#fff;border-top:6px solid #5b9bce}
+.cover .slide-body{display:grid;grid-template-columns:1.18fr 1fr;gap:38px;align-items:center}
+.cover h1{font-size:90px;letter-spacing:-.075em;line-height:1.06;margin-top:12px}
+.cover.slide header > .label{font-size:23px;color:#bdd6ee;font-weight:800}
+.cover .intro{margin-top:22px;max-width:35rem;color:#e7f0f8;font-size:26px}
+.cover .meta{margin-top:36px;display:grid;gap:6px;color:#c5d9eb;font-size:18px}
+.cover .foot{color:#d1e0ef;border-color:#546b82}
+.cover .evidence img{border:1px solid #68829b;background:#1e3650}
+.cover .evidence figcaption{color:#ddeaf6}
+.cover .cover-art{height:461px;max-width:480px;display:grid;grid-template-columns:.95fr .8fr;gap:10px;align-items:end}
+.cover .cover-art figure:nth-child(2){height:83%}
+.contents{list-style:none;padding:0;display:grid;gap:10px}
+.contents a{display:grid;grid-template-columns:60px minmax(0,1fr) 72px;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:13px 5px;text-decoration:none;color:var(--ink)}
+.contents a:hover{background:var(--pale)}
+.contents strong{font-size:24px}
+.contents span:first-child{font-weight:850;color:var(--blue)}
+.contents span:last-child{color:var(--muted);font-size:17px;text-align:right}
+.pivot{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.pivot div{padding:15px;border:1px solid var(--line)}
+.pivot b{display:block;font-size:20px;color:var(--blue)}
+.pivot span{display:block;font-size:16px;margin-top:3px;color:var(--muted)}
+.tag{display:inline-block;width:fit-content;padding:3px 7px;border-radius:3px;background:#dfedfa;color:#204e79;font-size:14px;font-weight:850}
+.tag.wait{background:var(--sand);color:var(--amber)}
+table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:left}
+th,td{padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.28}
+thead th{background:var(--pale);color:var(--blue);font-weight:850}
+tbody th{font-weight:850}
+.matrix{font-size:18px}
+.matrix small{display:block;font-size:14px;margin-top:3px;color:var(--muted)}
+.fin th,.fin td{font-size:17px;padding:7px 9px;vertical-align:middle}
+.fin td,.fin thead th:not(:first-child){text-align:right}
+.fin tr:last-child>*{font-weight:850;background:var(--pale)}
+
+.calculator{display:grid;grid-template-columns:190px minmax(240px,1fr) minmax(265px,1.23fr) auto;gap:12px;align-items:end;background:var(--pale);padding:10px 14px}
+.calculator label{font-size:15px;font-weight:800;display:block}
+.calculator input{width:100%;min-height:32px;background:white;border:1px solid #a6bace;border-radius:4px;padding:0 5px;margin-top:2px;font-size:18px;color:var(--ink)}
+.calculator h3{font-size:17px;margin-bottom:2px}
+.calculator p,.calculator output{font-size:16px}
+.calculator output{display:block;font-weight:850;font-size:21px;min-height:30px}
+
+
+
+
+
+.pager{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px auto 0;color:var(--muted);font-size:15px}
+.pager output{min-width:72px;text-align:center;font-weight:850}
+.pager button{min-width:68px}
+.dialog{max-width:min(620px,100% - 26px);width:100%;max-height:85dvh;border:1px solid #c0cfdf;border-radius:10px;padding:18px 21px;background:white;color:var(--ink);box-shadow:0 8px 30px #15294244}
+.dialog::backdrop{background:#101e32aa}
+.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.dialog h2{font-size:23px}
+.dialog button{border:1px solid var(--line);background:var(--pale);color:var(--ink);font-size:15px;font-weight:800;border-radius:5px;padding:8px 12px}
+.photo-dialog{max-width:min(920px,100% - 26px);width:auto}
+.photo-dialog img{display:block;max-width:100%;width:auto;max-height:calc(85dvh - 90px);margin:10px auto 0;object-fit:contain}
+.jump{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;list-style:none;padding:0;margin-top:10px}
+.jump a{display:block;border-top:1px solid var(--line);padding:8px 2px;font-size:15px;text-decoration:none}
+.jump a[aria-current="page"]{color:#16467f;font-weight:850}
+:fullscreen{background:#0f1725}
+:fullscreen .stage{width:min(100%,calc((100dvh - 136px) * 16 / 9))}
+@media(max-width:680px){
+  body{font-size:16px}
+  .bar{min-height:49px}
+  .brand{font-size:13px}
+  .controls button{min-height:37px;font-size:11px;padding:4px 6px}
+  .fullscreen-control{display:none}
+  .viewer{padding:8px 8px 6px}
+  .stage{width:100%;aspect-ratio:auto}
+  .slide{position:relative;width:100%;height:auto;min-height:min(74dvh,620px);transform:none;padding:17px 14px 15px;gap:15px}
+  .slide h2{font-size:30px;margin:3px 0 5px}
+  .kicker{font-size:13px}
+  .slide header>p:last-child{font-size:16px}
+  .cover .slide-body,.split-evidence,.split-evidence.reverse,.landscape .split-evidence,.columns,.cols,.trio,.two-even{grid-template-columns:1fr;gap:12px}
+  .cover h1{font-size:clamp(37px,12vw,60px)}
+  .cover.slide header > .label,.cover .meta{font-size:15px}
+  .cover .intro{margin-top:10px;font-size:17px}
+  .cover .meta{margin-top:14px}
+  .cover .cover-art{height:250px}
+  .panel{padding:14px}
+  .panel h3,.reasons h3{font-size:20px}
+  .panel p,.panel li,.reasons p,.reasons li,.strip{font-size:15px}
+  .pivot{grid-template-columns:1fr 1fr}
+  .pivot span,.note,.foot{font-size:13px}
+  .screens-pair,.phones{height:280px}
+  .evidence.single{height:275px}
+  .evidence figcaption{font-size:12px}
+  .contents a{grid-template-columns:37px 1fr 46px;padding:10px 2px}
+  .contents strong{font-size:17px}
+  .contents span:last-child{font-size:13px}
+  .matrix th,.matrix td{font-size:12px;padding:5px}
+  .matrix small{font-size:11px}
+  .fin th,.fin td{font-size:12px;padding:6px 4px}
+  .calculator{grid-template-columns:1fr 1fr;gap:8px;padding:9px}
+  .calculator label,.calculator p,.calculator output{font-size:13px}
+
+
+
+
+  .action{font-size:12px;min-height:34px}
+  .jump{grid-template-columns:1fr}
+}
+@media print{
+  @page{size:13.333333in 7.5in;margin:0}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{background:white}
+  .toolbar,.pager,.dialog{display:none!important}
+  .viewer{padding:0}
+  .stage{width:1280px;aspect-ratio:auto;margin:0}
+  .slide,.slide[hidden]{display:grid!important;position:relative;width:1280px;height:720px;transform:none;box-shadow:none;break-after:page;break-inside:avoid}
+  .slide:last-child{break-after:auto}
+}
+
+.concept{height:100%;display:grid;align-content:start;gap:18px}
+.concept-example{background:var(--deep);color:white;padding:20px 28px 23px;border-left:5px solid #5b9bce}
+.concept-example b{color:#a6d0f3;font-size:17px}
+.concept-example p{margin-top:5px;font-size:31px;line-height:1.24;letter-spacing:-.045em;font-weight:850}
+.concept-flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:21px;list-style:none;padding:0}
+.concept-flow li{border-top:3px solid #9cb9d4;padding:9px 4px 7px 0}
+.concept-flow li:nth-child(2){border-color:var(--blue)}
+.concept-flow strong{display:block;color:var(--ink);font-size:25px;letter-spacing:-.035em}
+.concept-flow p{margin-top:4px;font-size:19px;color:var(--muted)}
+.concept-flow .step-label{font-weight:800;font-size:14px;color:var(--blue)}
+.concept-audience{border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:9px 20px;padding:12px 0 0;color:var(--muted);font-size:18px}
+.concept-audience b{color:var(--ink)}
+.chat-example{padding:10px 12px;background:var(--pale);color:var(--ink);border-left:3px solid var(--blue);font-size:16px;line-height:1.35}
+.chat-example b{display:block;color:var(--blue)}
+.chat-example s{color:var(--muted)}
+.task-compare{height:100%;display:grid;align-content:start;gap:12px}
+.task-row{display:grid;grid-template-columns:210px minmax(0,1fr) 227px;align-items:start;gap:16px;padding:12px 0;border-top:1px solid var(--line)}
+.task-row h3{font-size:24px;letter-spacing:-.037em}
+.task-row p{font-size:18px;line-height:1.4;color:var(--muted)}
+.task-row strong{color:var(--blue)}
+.task-row .target{background:var(--pale);padding:9px 12px;color:var(--ink);font-size:16px}
+@media(min-width:681px){
+  #comparison .matrix :is(th,td){padding-block:7px}
+  #comparison .stack{gap:11px}
+}
+@media(max-width:680px){
+  .concept{gap:13px}
+  .concept-example{padding:13px 12px}
+  .concept-example b,.concept-flow .step-label{font-size:12px}
+  .concept-example p{font-size:19px}
+  .concept-flow{grid-template-columns:1fr;gap:5px}
+  .concept-flow li{padding:6px 0}
+  .concept-flow strong{font-size:18px}
+  .concept-flow p,.concept-audience{font-size:14px}
+  .task-row{grid-template-columns:1fr;gap:4px}
+  .task-row h3{font-size:18px}
+  .task-row p,.task-row .target,.chat-example{font-size:14px}
+}
+
+.nol-context{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:16px;padding:12px 16px;background:var(--deep);color:white;border-left:4px solid #5b9bce}
+.nol-context h3{font-size:22px;letter-spacing:-.02em}
+.nol-context p{font-size:17px;line-height:1.38}
+.nol-context a{color:#d2ebff;font-size:14px;white-space:nowrap}
+.nol-context .sources{margin-top:3px}
+.nol-benchmark{gap:10px}
+.nol-benchmark .matrix :is(th,td){padding-block:7px}
+.nol-benchmark tr.spot-row{background:var(--pale)}
+.nol-benchmark .source-note{font-size:15px;color:var(--muted);line-height:1.36}
+@media(max-width:680px){
+  .nol-context{grid-template-columns:1fr;gap:3px;padding:10px}
+  .nol-context h3{font-size:18px}
+  .nol-context p,.nol-benchmark .source-note{font-size:13px}
+  .nol-context a{font-size:12px}
+}
+
+.revenue-detail{gap:11px}
+.revenue-detail .fin :is(th,td){padding:8px 9px}
+.revenue-detail .fin tbody td{font-variant-numeric:tabular-nums}
+.revenue-detail .math-cell{display:block;font-size:14px;color:var(--muted);margin-top:4px;font-weight:450}
+.revenue-detail .fin .people{font-weight:800;font-size:19px}
+.revenue-optional{gap:12px}
+.revenue-optional .matrix :is(th,td){padding-block:9px}
+.revenue-optional .matrix td:last-child{font-weight:750;font-variant-numeric:tabular-nums}
+.revenue-optional .matrix small{display:inline;font-weight:450}
+.revenue-optional .strip{font-size:17px}
+#revenue-members .matrix :is(th,td){padding-block:6px}
+#revenue-partners .matrix :is(th,td){padding-block:5px}
+.revenue-optional :is(.pro-plan,.tour-offer) :is(th,td){background:var(--pale)}
+.tour-offer .tour-charge{display:block}
+.tour-demo-bar,.tour-demo-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+.tour-demo-bar{justify-content:space-between}
+.tour-demo-actions .action{background:var(--blue);border-color:var(--blue);color:white}
+.tour-demo-actions .action:hover{background:var(--deep);border-color:var(--deep)}
+.pro-plan .pro-benefits{display:block;margin-bottom:4px;color:var(--deep)}
+@media(max-width:680px){
+  .revenue-detail .fin :is(th,td){padding:6px 4px}
+  .revenue-detail .math-cell{font-size:11px}
+  .revenue-detail .fin .people{font-size:13px}
+  .revenue-optional .matrix :is(th,td){padding:6px 5px}
+  .revenue-optional .strip{font-size:14px}
+  .tour-demo-actions .note{font-size:12px}
+}
+.feature-overview{align-items:stretch}
+.feature-overview h3 a{color:inherit}
+.closing.cover .slide-body{grid-template-columns:minmax(0,1fr)}
+.closing h2{font-size:80px;letter-spacing:-.055em}
+@media (max-width:680px){.closing h2{font-size:clamp(42px,12vw,60px)}}
+.execution-plan{display:grid;align-content:center;gap:11px}
+.execution-schedule{width:100%;table-layout:fixed;border-collapse:collapse;font-size:16px;line-height:1.25;word-break:keep-all;overflow-wrap:anywhere}
+.execution-schedule th:first-child{width:23%;padding-left:12px;text-align:left}
+.execution-schedule th,.execution-schedule td{padding:4px 5px;text-align:center;vertical-align:middle}
+.execution-schedule thead th{padding-block:8px;background:#f1f5f9;border-bottom:1px solid var(--line);color:var(--deep)}
+.execution-schedule thead small{margin-left:6px;color:var(--muted);font-size:14px;font-weight:600}
+.execution-schedule tbody tr{border-bottom:1px solid #e2eaf2}
+.execution-schedule tbody th{font-size:16px;color:var(--deep)}
+.execution-schedule td{border-left:1px solid #e2eaf2}
+.execution-schedule td span{display:block;padding:6px;border-radius:4px;background:#dbe9f7;color:#173c61;font-weight:650}
+.execution-schedule .ai-assistance{border-bottom:0}
+.execution-schedule .ai-assistance th,.execution-schedule .ai-assistance td{background:var(--deep);color:#fff;border-color:#4f637b}
+.execution-schedule .ai-assistance td{padding:8px 6px;color:#eff6fc;font-size:15px}
+.execution-note{margin:0;color:var(--muted);font-size:16px}
+.execution-note strong{color:var(--deep)}
+@media(max-width:680px){
+  .execution-schedule{font-size:11px}
+  .execution-schedule th,.execution-schedule td,.execution-schedule .ai-assistance td{padding:4px 2px}
+  .execution-schedule th:first-child{width:26%;padding-left:4px}
+  .execution-schedule thead small{display:block;margin:2px 0 0;font-size:10px}
+  .execution-schedule tbody th,.execution-schedule .ai-assistance td{font-size:11px}
+  .execution-schedule td span{padding:4px 2px}
+  .execution-note{font-size:13px}
+}
+</style>
+</head>
+<body>
+<header class="toolbar">
+  <div class="bar">
+    <span class="brand">스팟인모임 · 개발 중간보고</span>
+    <div class="controls">
+      <button type="button" id="open-index">장표 목록</button>
+      <button type="button" id="fullscreen" class="fullscreen-control">전체 화면</button>
+      <button type="button" id="print">인쇄 · PDF</button>
+    </div>
+  </div>
+</header>
+<main class="viewer" id="viewer">
+<div class="stage" id="stage">
+<section class="slide cover" id="cover" data-title="표지" aria-labelledby="title-cover">
+  <header><p class="label">개발 중간보고</p></header>
+  <div class="slide-body">
+    <div><h1 id="title-cover" tabindex="-1">스팟인모임</h1>
+      <p class="intro">스팟인모임은 고객 방문과 회식을 준비하는 기업 담당자가 AI로 초안을 만들고, 대화에서 정한 일정과 정산을 한곳에서 관리하는 서비스입니다.</p>
+      <dl class="meta"><div><dt>보고 기간&nbsp; 2026.11.02–12.01</dt></div><div><dt>작성일&nbsp; 2026.12.02</dt></div></dl>
+    </div>
+    <div class="cover-art">
+      <figure class="evidence"><img src="assets/home.jpg" alt="스팟인모임 홈 화면"><figcaption>스팟인모임 홈</figcaption></figure>
+      <figure class="evidence"><img src="assets/travel-home.jpg" alt="스팟인모임 추천 여행 코스 화면"><figcaption>여행과 추천 코스</figcaption></figure>
+    </div>
+  </div>
+  <footer class="foot"><span>AI 만들기 · 모임과 약속 대화 · 일정 실행</span><span class="page-no">01 / 20</span></footer>
+</section>
+
+<section class="slide" id="contents" data-title="목차" aria-labelledby="title-contents" hidden>
+  <header><p class="kicker">개발 중간보고</p><h2 id="title-contents" tabindex="-1">보고 순서</h2><p>장표를 선택하면 해당 항목으로 이동합니다.</p></header>
+  <div class="slide-body"><ol class="contents">
+    <li><a href="#purpose"><span>01</span><strong>사업 개요·전체 기능·AI 활용 4주 수행표</strong><span>03–05</span></a></li>
+    <li><a href="#assistant"><span>02</span><strong>AI 만들기·대화방과 주요 기능</strong><span>06–10</span></a></li>
+    <li><a href="#advantage"><span>03</span><strong>경쟁 우위 후보와 NOL 비교</strong><span>11–13</span></a></li>
+    <li><a href="#business"><span>04</span><strong>수익모델·예상 매출·월 손익</strong><span>14–18</span></a></li>
+    <li><a href="#settlement"><span>05</span><strong>정산과 보고 마무리</strong><span>19–20</span></a></li>
+  </ol></div>
+  <footer class="foot"><span>스팟인모임 개발 중간보고</span><span class="page-no">02 / 20</span></footer>
+</section>
+
+<section class="slide" id="purpose" data-title="사업 개요 · 목적·목표·기대 효과" aria-labelledby="title-purpose" hidden>
+  <header><p class="kicker">사업 개요</p><h2 id="title-purpose" tabindex="-1">모임·여행을 맡은 사람의 반복 업무를 줄입니다</h2><p>주최자는 지도에서 찾은 장소를 단톡방에 공유하고, 바뀐 시간을 다시 알리고, 영수증을 엑셀에 옮겨 정산합니다.</p></header>
+  <div class="slide-body concept">
+    <div class="concept-example"><b>사업 목적</b><p>장소를 고르는 순간부터 비용을 나눌 때까지, 주최자와 참석자가 같은 약속을 보고 진행하도록 만들었습니다.</p></div>
+    <ol class="concept-flow" aria-label="스팟인모임의 제품 목표, 사업 목표와 기대 효과">
+      <li><span class="step-label">01 · 제품 목표</span><strong>결정한 내용을 일정에 남기기</strong><p>AI로 인원·예산에 맞는 초안을 만들고, 대화에서 정한 시간·장소와 동선·정산 내역을 같은 약속에 남깁니다.</p></li>
+      <li><span class="step-label">02 · 사업 목표</span><strong>한 권역에서 유료 사용 검증</strong><p>고객 방문과 회식을 반복하는 기업 5곳에 먼저 제안합니다. 유료 행사 5건을 목표로 운영하고 30일 내 재의뢰를 확인합니다.</p></li>
+      <li><span class="step-label">03 · 기대 효과</span><strong>준비·재안내·정산에 드는 시간 절감</strong><p>주최자는 변경 내용을 다시 보내고 지출을 옮겨 적는 일이 줄어듭니다. 참석자는 최신 집결 정보와 내 부담액을 직접 확인합니다.</p></li>
+    </ol>
+    <p class="concept-audience"><span><b>효과 측정</b>　장소 확정 시간 · 변경사항 재문의 건수 · 정산 소요 시간</span><span><a href="#company">8인 고객 방문 적용 예시</a></span></p>
+  </div>
+  <footer class="foot"><span>가족여행·정기 모임에도 적용 · 시간 절감과 재의뢰는 파일럿에서 측정</span><span class="page-no">03 / 20</span></footer>
+</section>
+
+<section class="slide" id="status" data-title="전체 기능 한눈에 보기" aria-labelledby="title-status" hidden>
+  <header><p class="kicker">제품 소개</p><h2 id="title-status" tabindex="-1">스팟인모임의 전체 기능</h2><p>기능 이름을 선택하면 실제 화면과 사용 예시를 볼 수 있습니다.</p></header>
+  <div class="slide-body trio feature-overview">
+    <article class="panel"><h3><a href="#places">장소 찾기와 보관함</a></h3><p>지역·업종·후기로 장소를 비교하고, 저장한 음식점·카페·숙소를 다음 약속이나 여행에 담습니다.</p></article>
+    <article class="panel"><h3><a href="#assistant">AI 추천과 일정 만들기</a></h3><p>지역·인원·예산으로 후보를 찾고, 모임·약속·여행의 초안을 만든 뒤 직접 수정합니다.</p></article>
+    <article class="panel"><h3><a href="#chat">모임 운영과 대화방</a></h3><p>모임과 약속에 각각 대화방을 둡니다. 공지·투표·준비물을 공유하고 검색·요약으로 결정을 찾습니다.</p></article>
+    <article class="panel"><h3><a href="#routes">캘린더·지도·여행 기록</a></h3><p>함께 보는 캘린더에서 약속을 확인하고, 일자별 동선과 방문 순서를 지도에서 봅니다. 사진과 후기도 남깁니다.</p></article>
+    <article class="panel"><h3><a href="#company">기업 행사와 단체 견적</a></h3><p>인원·예산·요청 조건을 적고, 받은 견적을 비교한 뒤 선택한 업체를 약속 일정에 기록합니다.</p></article>
+    <article class="panel"><h3><a href="#settlement">영수증과 공동비용 정산</a></h3><p>영수증 금액을 읽어 지출에 넣고, 예치금과 개인 결제를 반영해 각자 부담액을 확인합니다.</p></article>
+  </div>
+  <footer class="foot"><span class="page-no">04 / 20</span></footer>
+</section>
+
+<section class="slide" id="month" data-title="AI 활용 4주 수행표" aria-labelledby="title-month" hidden>
+  <header>
+    <p class="kicker">프로젝트 수행 일정 · 4주 가정</p>
+    <h2 id="title-month" tabindex="-1">AI를 활용한 스팟인모임 4주 개발</h2>
+    <p>현재 스팟인모임의 전체 기능을 기획부터 통합 검수까지 4주 안에 만들었다고 가정한 수행표입니다.</p>
+  </header>
+  <div class="slide-body execution-plan">
+    <table class="execution-schedule" aria-label="스팟인모임 전체 기능의 주차별 개발 일정">
+      <thead>
+        <tr>
+          <th scope="col">작업 항목</th>
+          <th scope="col">1주차 <small>기획·설계</small></th>
+          <th scope="col">2주차 <small>기능 개발</small></th>
+          <th scope="col">3주차 <small>기능 연결</small></th>
+          <th scope="col">4주차 <small>검수·완성</small></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">기획·공통 구조</th><td><span>화면 흐름·데이터 설계</span></td><td><span>공통 UI·로그인·권한</span></td><td></td><td></td></tr>
+        <tr><th scope="row">장소 검색·후기·보관함</th><td><span>장소 분류·샘플 데이터</span></td><td><span>검색·순위·후기·저장</span></td><td><span>보관함에서 일정에 담기</span></td><td></td></tr>
+        <tr><th scope="row">AI 추천·모임·약속·여행 만들기</th><td></td><td><span>조건 입력·추천·일정 초안</span></td><td><span>초안 편집·저장</span></td><td></td></tr>
+        <tr><th scope="row">모임 운영·대화</th><td></td><td><span>가입·모임방·약속방</span></td><td><span>공지·투표·검색·AI 요약</span></td><td><span>게시판·앨범·댓글 검수</span></td></tr>
+        <tr><th scope="row">캘린더·지도·여행 기록</th><td></td><td><span>캘린더·DAY 일정</span></td><td><span>지도 동선·길찾기·여행기</span></td><td></td></tr>
+        <tr><th scope="row">기업 행사·단체 견적</th><td></td><td></td><td><span>인원·예산·업체 견적</span></td><td><span>견적 비교·약속 반영</span></td></tr>
+        <tr><th scope="row">영수증·공동비용 정산</th><td></td><td></td><td><span>장부·예치금·비용 입력</span></td><td><span>영수증 인식·인당 분담</span></td></tr>
+        <tr><th scope="row">통합·검수</th><td></td><td></td><td><span>기능 연결·권한 확인</span></td><td><span>모임·여행·기업 행사 검수</span></td></tr>
+        <tr class="ai-assistance"><th scope="row">개발에 쓴 AI</th><td>요구사항 정리·화면 흐름 초안</td><td>공통 화면·반복 코드 초안</td><td>테스트 데이터·예외 사례 생성</td><td>오류 원인 분석·수정 후 재검사 보강</td></tr>
+      </tbody>
+    </table>
+    <p class="execution-note"><strong>시간을 줄이는 방식</strong>　AI로 초안·반복 코드·테스트 준비를 앞당겨 여러 기능을 병행하고, 개발자는 권한 검토와 기능 연결, 실제 사용자 흐름 검수에 집중합니다.</p>
+  </div>
+  <footer class="foot"><span class="page-no">05 / 20</span></footer>
+</section>
+
+<section class="slide" id="assistant" data-title="AI 장소 추천·모임·여행 초안" aria-labelledby="title-assistant" hidden>
+  <header><p class="kicker">주요 기능 · 01</p><h2 id="title-assistant" tabindex="-1">한 줄로 장소를 찾고 모임·여행 초안을 만듭니다</h2><p>조건을 적어 후보를 받고, 장소·일정·모임 소개를 직접 고칩니다. 화면을 누르면 확대됩니다.</p></header>
+  <div class="slide-body split-evidence">
+    <div class="phones">
+      <figure class="evidence"><img src="assets/feature-ai-appointment-result-live.jpg" alt="AI가 제안한 해운대 식사와 카페 중 두 후보를 약속에 반영한 화면"><figcaption>약속에 추천 장소 적용</figcaption></figure>
+      <figure class="evidence"><img src="assets/feature-ai-group-input-live.jpg" alt="하고 싶은 모임을 한 줄로 적어 AI 초안을 요청하는 화면"><figcaption>한 줄로 모임 초안 요청</figcaption></figure>
+      <figure class="evidence"><img src="assets/feature-ai-trip-result-live.jpg" alt="AI 추천 식당을 고른 뒤 내 여행의 DAY 일정에 저장한 화면"><figcaption>DAY에 추천 식당 저장</figcaption></figure>
+    </div>
+    <div class="reasons">
+      <article><h3>어디 갈까 · 약속 만들기</h3><p>인원·예산에 맞는 등록 장소를 비교합니다. 가고 싶은 곳을 보관하거나 약속 후보로 고릅니다.</p></article>
+      <article><h3>모임 만들기</h3><p>하고 싶은 활동을 적어 모임 소개와 첫 활동을 검토합니다. 내 모임에서 수정하고 멤버를 초대합니다.</p></article>
+      <article><h3>여행 만들기</h3><p>지역과 여행 기간을 정하고 DAY별 초안을 확인합니다. 장소와 순서를 바꿔 내 여행에 저장합니다.</p></article>
+      <div class="deck-links"><a class="action" href="https://giry02.github.io/spotlog/#places-ai" target="_blank" rel="noopener">장소 추천</a><a class="action" href="https://giry02.github.io/spotlog/#together-plan-group" target="_blank" rel="noopener">모임 초안</a><a class="action" href="https://giry02.github.io/spotlog/#together-plan-trip" target="_blank" rel="noopener">여행 초안</a></div>
+    </div>
+  </div>
+  <footer class="foot"><span class="page-no">06 / 20</span></footer>
+</section>
+
+<section class="slide" id="chat" data-title="대화방 · 검색과 AI 요약" aria-labelledby="title-chat" hidden>
+  <header><p class="kicker">주요 기능 · 02</p><h2 id="title-chat" tabindex="-1">대화방에서 장소를 정하고 변경 내용을 찾습니다</h2><p>모임 전체 대화와 약속별 대화에서 참여 범위에 맞게 이야기하고, 결정과 준비물을 함께 확인합니다.</p></header>
+  <div class="slide-body split-evidence">
+    <div class="phones">
+      <figure class="evidence"><img src="assets/feature-appointment-chat.jpg" alt="가족여행 약속 대화에 표시된 여러 발언과 대화 도구"><figcaption>약속별 대화</figcaption></figure>
+      <figure class="evidence"><img src="assets/feature-chat-search.jpg" alt="가족여행 약속 대화의 검색 결과에서 만나는 장소 문장을 찾는 화면"><figcaption>대화 검색</figcaption></figure>
+      <figure class="evidence"><img src="assets/feature-ai-summary-verified.jpg" alt="AI 대화 요약에서 일정 변경과 근거 원문을 확인한 화면"><figcaption>AI 요약과 근거 원문</figcaption></figure>
+    </div>
+    <div class="reasons">
+      <article><h3>함께 정하기</h3><p>장소 카드, 장소·날짜 투표, 공지와 준비물을 공유합니다. 밀어서 답장하고 멘션·반응으로 확인합니다.</p></article>
+      <article><h3>나중에 들어와도 결정 확인</h3><p>사람·기간·내용 종류로 대화를 검색합니다. AI 요약에서 확정·변경 내용과 원문을 확인하고, 필요한 항목을 준비 목록이나 공지에 담습니다.</p></article>
+      <div class="chat-example"><b>가족여행 대화 예시</b><s>부산역 1번 출구 · 10:00 제안</s><br><strong>부산역 2번 출구 · 10:30 확정</strong></div>
+      <div class="deck-links"><a class="action" href="https://giry02.github.io/spotlog/#activitychat-family-next" target="_blank" rel="noopener">약속 대화 · 로그인 후</a><a class="action" href="https://giry02.github.io/spotlog/rehearsal/#company-event" target="_blank" rel="noopener">기업 행사 시연</a></div>
+    </div>
+  </div>
+  <footer class="foot"><span class="page-no">07 / 20</span></footer>
+</section>
+
+<section class="slide" id="places" data-title="장소 검색·후기·보관함" aria-labelledby="title-places" hidden>
+  <header><p class="kicker">주요 기능 · 03</p><h2 id="title-places" tabindex="-1">어디 갈까와 보관함</h2><p>찾은 음식점·카페·숙소를 저장하고, 다음 약속이나 여행에서 다시 씁니다.</p></header>
+  <div class="slide-body split-evidence">
+    <div class="phones">
+      <figure class="evidence"><img src="assets/place-discovery.jpg" alt="장소 검색과 추천 결과 화면"><figcaption>장소 찾기</figcaption></figure>
+      <figure class="evidence"><img src="assets/app-place-review-20261202.jpg" alt="실제 장소 찾기의 샘플 추천 순위와 표시된 광고"><figcaption>장소 순위·광고 예시</figcaption></figure>
+      <figure class="evidence"><img src="assets/saved-places.jpg" alt="보관함의 장소와 종류별 분류 화면"><figcaption>보관함에서 재사용</figcaption></figure>
+    </div>
+    <div class="reasons">
+      <article><h3>장소 후보 비교</h3><p>종류, 후기, 순위, 거리로 모임 목적에 맞는 후보를 고릅니다.</p></article>
+      <article><h3>후기와 상세 확인</h3><p>한 줄 평가, 사진 후기와 대댓글을 보고 선택합니다. 업체 광고에는 광고 표시가 붙습니다.</p></article>
+      <article><h3>저장한 장소를 일정에 활용</h3><p>여러 곳을 골라 약속·여행의 후보로 쓰거나 기존 모임에 제안합니다.</p></article>
+      <div class="deck-links">
+        <a class="action" href="https://giry02.github.io/spotlog/#places-guide" target="_blank" rel="noopener">장소 찾기 열기</a>
+        <a class="action" href="https://giry02.github.io/spotlog/rehearsal/#ads" target="_blank" rel="noopener">샘플 후기·광고</a>
+      </div>
+    </div>
+  </div>
+  <footer class="foot"><span class="page-no">08 / 20</span></footer>
+</section>
+
+<section class="slide" id="routes" data-title="일정·DAY별 동선" aria-labelledby="title-routes" hidden>
+  <header><p class="kicker">주요 기능 · 04</p><h2 id="title-routes" tabindex="-1">일정과 DAY별 이동 지도</h2><p>동네 약속과 가족여행에서 같은 장소와 이동 순서를 공유합니다.</p></header>
+  <div class="slide-body split-evidence">
+    <div class="screens-pair">
+      <figure class="evidence"><img src="assets/day-map.jpg" alt="방문 지점 번호와 경로를 표시한 DAY별 지도"><figcaption>DAY 1 이동 경로</figcaption></figure>
+      <figure class="evidence"><img src="assets/day-map-2.jpg" alt="두 번째 날의 세 곳을 잇는 지도"><figcaption>DAY 2 이동 경로</figcaption></figure>
+    </div>
+    <div class="reasons">
+      <article><h3>날짜별 지도</h3><p>DAY를 바꾸면 해당 날짜의 방문 장소와 이동 순서를 확인합니다.</p></article>
+      <article><h3>경로 재생과 길찾기</h3><p>지도에서 이동 순서를 재생하고 목적지 상세에서 길찾기를 엽니다.</p></article>
+      <article><h3>장소 공유에서 일정으로</h3><p>추천하거나 저장한 장소를 약속과 여행에 담고 참가자에게 같은 동선을 보여줍니다.</p></article>
+      <div class="deck-links"><a class="action" href="https://giry02.github.io/spotlog/#journey-public-busan-coast-day" target="_blank" rel="noopener">여행 일정 열기</a></div>
+    </div>
+  </div>
+  <footer class="foot"><span class="page-no">09 / 20</span></footer>
+</section>
+
+<section class="slide" id="company" data-title="기업 행사·단체 견적" aria-labelledby="title-company" hidden>
+  <header><p class="kicker">주요 기능 · 05</p><h2 id="title-company" tabindex="-1">기업 행사 준비와 단체 견적</h2><p>담당자가 입력한 방문 인원과 예산을 이어서 쓰고, 선택한 견적을 일정에 반영합니다.</p></header>
+  <div class="slide-body split-evidence">
+    <div class="screens-pair">
+      <figure class="evidence"><img src="assets/app-enterprise-20261202.jpg" alt="고객 앱에서 부산 8인 기업 행사와 56만 원 예산을 불러온 화면"><figcaption>8인 행사 조건</figcaption></figure>
+      <figure class="evidence"><img src="assets/app-quotes-20261202.jpg" alt="일반 고객 앱에서 가상 단체 견적을 비교하는 화면"><figcaption>단체 견적 비교</figcaption></figure>
+    </div>
+    <div class="reasons">
+      <article><h3>행사 한 건을 먼저 만들기</h3><p>고객 방문, 회식, 워크숍 중 목적을 고르고 인원·일시·인당 예산을 입력합니다.</p></article>
+      <article><h3>같은 조건으로 견적 보기</h3><p>업체별 총액과 포함 항목, 취소 조건을 비교합니다.</p></article>
+      <article><h3>선택을 일정에 반영</h3><p>고른 견적을 행사에 가져와 참가자 안내와 정산의 기준으로 사용합니다.</p></article>
+      <div class="deck-links"><a class="action" href="https://giry02.github.io/spotlog/rehearsal/#company-event" target="_blank" rel="noopener">기업 행사 기능 시연</a></div>
+    </div>
+  </div>
+  <footer class="foot"><span>8인 행사 및 견적 예시</span><span class="page-no">10 / 20</span></footer>
+</section>
+
+<section class="slide" id="advantage" data-title="경쟁 우위 후보 · 실사용 흐름" aria-labelledby="title-advantage" hidden>
+  <header><p class="kicker">경쟁 우위 후보</p><h2 id="title-advantage" tabindex="-1">같은 약속에서 초안·합의·실행을 이어가는 편의성</h2><p>가족여행이나 고객 방문을 준비하는 사람이 실제로 어떤 작업을 줄일 수 있는지 비교합니다.</p></header>
+  <div class="slide-body task-compare">
+    <article class="task-row"><h3>계획을 시작할 때</h3><p><strong>조건 한 줄, 수정할 수 있는 초안</strong><br>지역·인원·예산으로 장소를 비교하고 모임·약속·여행 목적에 맞는 초안을 검토합니다.</p><p class="target"><b>검증 지표</b><br>첫 초안 완성 시간<br>필수 입력·재입력 수</p></article>
+    <article class="task-row"><h3>대화가 길어졌을 때</h3><p><strong>변경된 결정과 원문을 연결</strong><br>누가 언제 말했는지 찾고, 변경된 만남 시간·장소와 준비물을 확인합니다. 투표 결과를 보고 주최자가 일정을 확정합니다.</p><p class="target"><b>검증 지표</b><br>최종 시간·장소를<br>정확히 찾은 비율</p></article>
+    <article class="task-row"><h3>모임을 열고 마칠 때</h3><p><strong>장소 후보를 지도와 일정에서 재사용</strong><br>정한 장소를 참가자에게 공유하고 DAY 동선을 확인합니다. 행사 뒤에는 같은 약속의 영수증·예치금 장부를 마감합니다.</p><p class="target"><b>검증 지표</b><br>앱 전환·복사 횟수<br>정산 완료 시간·재의뢰</p></article>
+    <p class="strip">동일한 8인 약속을 준비하는 데 드는 시간과 작업 횟수를 비교할 예정입니다.</p>
+  </div>
+  <footer class="foot"><span>비교 기준 · 첫 초안, 결정사항 확인, 실제 일정과 비용 마감</span><span class="page-no">11 / 20</span></footer>
+</section>
+
+<section class="slide" id="comparison" data-title="경쟁 서비스 비교" aria-labelledby="title-comparison" hidden>
+  <header><p class="kicker">시장 비교</p><h2 id="title-comparison" tabindex="-1">경쟁 서비스의 공개 규모와 강점</h2><p>지역 발견, 대화, 여행 예약, 기업 운영의 선도 사례를 비교했습니다.</p></header>
+  <div class="slide-body stack">
+    <table class="matrix" aria-label="경쟁 서비스 규모와 강점">
+      <colgroup><col style="width:15%"><col style="width:34%"><col style="width:22%"><col style="width:29%"></colgroup>
+      <thead><tr><th scope="col">서비스</th><th scope="col">공개 규모·기준</th><th scope="col">경쟁 강점</th><th scope="col">스팟인모임 검증 과제</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">당근모임</th><td><strong>1,000만 명 돌파</strong> · 모임 MAU<small><a href="https://about.daangn.com/company/pr/archive/%EB%8B%B9%EA%B7%BC%EB%AA%A8%EC%9E%84-mau-1%EC%B2%9C%EB%A7%8C-%EB%8F%8C%ED%8C%8C-%EC%A7%80%EC%97%AD-%EC%BB%A4%EB%AE%A4%EB%8B%88%ED%8B%B0-%EC%9D%BC%EC%83%81-%EB%90%90%EB%8B%A4/" target="_blank" rel="noopener">2026년 상반기 발표</a></small></td><td>동네 모집, 일정별 채팅, 유료 일정<small><a href="https://about.daangn.com/company/pr/archive/%EB%8B%B9%EA%B7%BC-%EB%AA%A8%EC%9E%84-%EC%84%9C%EB%B9%84%EC%8A%A4-%EC%8B%A0%EA%B7%9C-%EA%B8%B0%EB%8A%A5-%EB%8F%84%EC%9E%85/" target="_blank" rel="noopener">일정 채팅</a> · <a href="https://about.daangn.com/company/pr/archive/%EB%8B%B9%EA%B7%BC%EB%AA%A8%EC%9E%84-%EC%9C%A0%EB%A3%8C%EC%9D%BC%EC%A0%95-%EC%84%9C%EB%B9%84%EC%8A%A4-%EC%88%98%EB%8F%84%EA%B6%8C-%EC%98%A4%ED%94%88/" target="_blank" rel="noopener">유료 일정</a></small></td><td>장소 후보에서 합의와 동선까지 이어지는 정도</td></tr>
+        <tr><th scope="row">소모임</th><td><strong>500만 다운로드</strong> · 주 1.4만 정모<small><a href="https://play.google.com/store/apps/details?hl=ko&amp;id=com.friendscube.somoim" target="_blank" rel="noopener">개발사 소개</a> · 집계 기간·MAU 미공개</small></td><td>세분화한 취미와 정모</td><td>한 번만 하는 약속과 반복 일정의 재사용</td></tr>
+        <tr><th scope="row">카카오톡·오픈채팅</th><td><strong>1,000만 명</strong> · 오픈채팅 탭 일 방문자<small><a href="https://www.kakaocorp.com/page/detail/10584" target="_blank" rel="noopener">2023년 8월 발표</a></small></td><td>채팅·투표·대화 요약<small><a href="https://www.kakaocorp.com/page/detail/11724" target="_blank" rel="noopener">카나나 대화 요약</a> · <a href="https://www.kakaocorp.com/page/detail/12200?lang=KOR" target="_blank" rel="noopener">채팅·투표</a></small></td><td>약속별 변경 원문을 찾고 준비 항목으로 옮기는 속도</td></tr>
+        <tr><th scope="row">NOL·구 트리플</th><td><strong>1,000만 명 돌파</strong> · 구 트리플 누적 회원<small><a href="https://www.yanoljagroup.com/ko/press_release/view?id=1468" target="_blank" rel="noopener">2024년 실적</a><span> · </span><a href="https://play.google.com/store/apps/details?hl=ko&amp;id=com.titicacacorp.triple" target="_blank" rel="noopener">2026.11 NOL 통합</a></small></td><td>AI 코스·지도·예약 연계<small><a href="https://www.yanoljagroup.com/ko/press_release/view?id=1541" target="_blank" rel="noopener">AI 여행 일정</a></small></td><td>동행자가 대화에서 함께 고르고 비용을 마감하는 흐름</td></tr>
+        <tr><th scope="row">Perk</th><td><strong>1.2만 곳 초과</strong> · 글로벌 기업 고객<small><a href="https://www.perk.com/press-release/perk-brings-award-winning-spend-platform-to-the-us-its-fastest-growing-region/" target="_blank" rel="noopener">2026년 9월 발표</a></small></td><td>행사 운영·단체 견적·비용 배분<small><a href="https://www.perk.com/platform/events/" target="_blank" rel="noopener">행사 운영</a> · <a href="https://support.perk.com/hc/en-us/articles/28769822397340-Split-the-cost-of-a-group-booking" target="_blank" rel="noopener">비용 배분</a></small></td><td>동네 식당·숙소를 쓰는 소규모 행사에서 응답과 재의뢰</td></tr>
+      </tbody>
+    </table>
+    <p class="strip"><strong>초기 운영 과제</strong>　지역별 장소 정보의 범위와 견적 응답이 서비스 품질을 좌우합니다. 동일한 약속 준비 과제에서 초안 작성·검색·마감 시간을 측정합니다.</p>
+  </div>
+  <footer class="foot"><span>공개 지표는 집계 기준이 다릅니다. <a href="#nol-comparison">NOL 기준 상황별 강점</a></span><span class="page-no">12 / 20</span></footer>
+</section>
+
+<section class="slide" id="nol-comparison" data-title="NOL 기준 · 상황별 강점" aria-labelledby="title-nol-comparison" hidden>
+  <header><p class="kicker">시장 비교 · NOL 기준</p><h2 id="title-nol-comparison" tabindex="-1">NOL과 비교했을 때 각 서비스가 강한 상황</h2><p>여행 예약, 모임 참여, 대화, 행사 운영 중 사용자가 먼저 하려는 일에 따라 비교합니다.</p></header>
+  <div class="slide-body stack nol-benchmark">
+    <div class="nol-context">
+      <h3>NOL의 강점</h3>
+      <div><p>숙소·항공·투어·공연을 예약하고, AI 코스 추천과 지도, 예약 내역을 여행 일정에 연결하기.</p>
+      <p class="sources"><a href="https://nol-universe.com/ko/newsroom/pressRelease/detail?prNo=2545" target="_blank" rel="noopener">통합 서비스</a> · <a href="https://www.yanoljagroup.com/ko/press_release/view?id=1541" target="_blank" rel="noopener">AI 여행 일정</a> · <a href="https://nol-universe.com/ko/newsroom/pressRelease/detail?prNo=2563" target="_blank" rel="noopener">소규모 그룹 여행 제휴</a></p></div>
+    </div>
+    <table class="matrix" aria-label="NOL 대비 서비스별 강점이 드러나는 이용 상황">
+      <colgroup><col style="width:19%"><col style="width:39%"><col style="width:42%"></colgroup>
+      <thead><tr><th scope="col">서비스</th><th scope="col">그 서비스가 특히 적합한 상황</th><th scope="col">상황별로 유용한 기능</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><a href="https://about.daangn.com/company/pr/archive/%EB%8B%B9%EA%B7%BC-%EB%AA%A8%EC%9E%84-%EC%84%9C%EB%B9%84%EC%8A%A4-%EC%8B%A0%EA%B7%9C-%EA%B8%B0%EB%8A%A5-%EB%8F%84%EC%9E%85/" target="_blank" rel="noopener">당근모임</a></th><td>집 근처 러닝 모임을 찾아 매주 참여할 때</td><td>동네 모임 모집, 반복 일정, 출석, 일정별 채팅</td></tr>
+        <tr><th scope="row"><a href="https://play.google.com/store/apps/details?hl=ko&amp;id=com.friendscube.somoim" target="_blank" rel="noopener">소모임</a></th><td>관심사에 맞는 새 취미 모임에 들어가고 싶을 때</td><td>세분화한 취미 카테고리, 정모와 원데이 클래스</td></tr>
+        <tr><th scope="row">카카오톡·오픈채팅</th><td>친구끼리 바로 얘기하거나 관심사가 같은 사람과 만날 때</td><td><a href="https://www.kakaocorp.com/page/detail/10811" target="_blank" rel="noopener">관심사 대화</a>, 채팅방 프로필, <a href="https://www.kakaocorp.com/page/detail/11724" target="_blank" rel="noopener">카카오톡 AI 요약</a></td></tr>
+        <tr><th scope="row"><a href="https://apps.apple.com/kr/app/id6811648330" target="_blank" rel="noopener">투래블</a></th><td>친구들과 여행 일정을 같이 고치고 싶을 때</td><td>공동 편집, 장소 투표, DAY 지도, 준비물·가계부</td></tr>
+        <tr><th scope="row"><a href="https://www.perk.com/platform/events/" target="_blank" rel="noopener">Perk</a></th><td>사내 단체 행사·출장의 견적과 비용을 관리할 때</td><td>참석 관리, 단체 견적, <a href="https://support.perk.com/hc/en-us/articles/28769822397340-Split-the-cost-of-a-group-booking" target="_blank" rel="noopener">참가자별 비용 배분</a></td></tr>
+        <tr class="spot-row"><th scope="row">스팟인모임</th><td><strong>가족여행·정기 모임·회식을 직접 준비할 때</strong></td><td><a href="#assistant">AI 초안</a>, <a href="#chat">약속 대화의 변경·원문 확인</a>, DAY 지도와 공동비용 장부</td></tr>
+      </tbody>
+    </table>
+    <p class="source-note">2026.10.13 트리플 이관 안내에서는 배낭톡·일행 초대·체크리스트·가계부를 이관된 NOL 일정에서 제공하지 않는다고 밝혔습니다. 일행 초대 등은 순차 도입을 예고했습니다. <a href="https://triple.guide/content/articles/1b62be09-5cc2-4ff2-a73f-afee9b3d2c9a" target="_blank" rel="noopener">이관 안내</a></p>
+  </div>
+  <footer class="foot"><span>각 서비스의 기능 안내를 바탕으로 이용 상황을 비교했습니다.</span><span class="page-no">13 / 20</span></footer>
+</section>
+
+<section class="slide" id="business" data-title="사업 모델과 확장 순서" aria-labelledby="title-business" hidden>
+  <header><p class="kicker">사업 모델</p><h2 id="title-business" tabindex="-1">기업 행사 운영료에서 다점포 계약까지</h2><p>행사 운영료를 먼저 검증하고, 예약 수수료와 지점 월 이용료로 반복 매출을 만듭니다.</p></header>
+  <div class="slide-body stack">
+    <table class="matrix" aria-label="수익모델과 월 매출 가정">
+      <colgroup><col style="width:20%"><col style="width:41%"><col style="width:39%"></colgroup>
+      <thead><tr><th scope="col">수익 항목</th><th scope="col">구매자와 제공 가치</th><th scope="col">과금 가정</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">기업 행사 운영료</th><td>총무·영업 담당자 · 초안, 견적, 일정, 정산표</td><td>기업 행사당 <strong>49,000원</strong></td></tr>
+        <tr><th scope="row">단체 예약 수수료</th><td>식당·숙소·체험 업체 · 실제 이용이 끝난 단체 예약</td><td>완료 예약 거래액의 <strong>6%</strong></td></tr>
+        <tr><th scope="row">숙소 QR 월 이용료</th><td>호텔·숙소 · 투숙객용 코스와 장소·경로 안내</td><td>지점당 <strong>월 79,000원</strong></td></tr>
+        <tr><th scope="row"><a href="#revenue-partners">가이드 투어·유료 일정</a></th><td>가이드·투어 업체 · 여행 탭에서 상품 홍보와 예약 접수</td><td>이용 완료 티켓 거래액의 <strong>10%</strong><small>기본 시나리오 평균 티켓가 25,000원</small></td></tr>
+        <tr><th scope="row">지역 업체 광고</th><td>지역 업체 · 광고라고 표시한 추천 목록 슬롯</td><td>예시 20곳 × 월 15만 원 = <strong>300만 원</strong><small>추가 운영비 전 금액 · 아래 기본 시나리오에는 0원</small></td></tr>
+      </tbody>
+    </table>
+    <div class="trio">
+      <article class="panel"><h3>한 지역 검증</h3><p>회식·손님 접대 유료 운영과 견적 제휴</p></article>
+      <article class="panel"><h3>권역 확대</h3><p>기업 재의뢰, 숙소 QR 지점, 지역 투어 제휴 확대</p></article>
+      <article class="panel"><h3>다지역 계약</h3><p>호텔 체인·행사 대행사에 다점포 판매</p></article>
+    </div>
+  </div>
+  <footer class="foot"><span>가격과 수수료는 파일럿에서 검증할 가정 · 부가세 제외</span><span class="page-no">14 / 20</span></footer>
+</section>
+
+<section class="slide" id="revenue-math" data-title="예상 인원에서 월 매출 계산" aria-labelledby="title-revenue-math" hidden>
+  <header><p class="kicker">사업 모델 · 월 매출 가정</p><h2 id="title-revenue-math" tabindex="-1">예상 이용 인원이 월 매출로 이어지는 과정</h2><p>활성 이용자 외에 실제 결제 기업 수, 완료 예약, 유료 지점을 따로 가정했습니다.</p></header>
+  <div class="slide-body stack revenue-detail">
+    <table class="fin" aria-label="월 활성 인원과 수익원별 매출 가정">
+      <colgroup><col style="width:25%"><col style="width:25%"><col style="width:25%"><col style="width:25%"></colgroup>
+      <thead><tr><th scope="col">월 기준</th><th scope="col">초기 검증</th><th scope="col">권역 운영</th><th scope="col">다지역 확장</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">활성 이용자</th><td class="people">1,000명</td><td class="people">15,000명</td><td class="people">120,000명</td></tr>
+        <tr><th scope="row">기업 행사 운영료</th><td>98만 원<span class="math-cell">8곳 × 월 2.5회 × 49,000원</span></td><td>1,078만 원<span class="math-cell">80곳 × 월 2.75회 × 49,000원</span></td><td>8,820만 원<span class="math-cell">600곳 × 월 3회 × 49,000원</span></td></tr>
+        <tr><th scope="row">단체 예약 수수료</th><td>40.5만 원<span class="math-cell">15건 × 45만 원 × 6%</span></td><td>594만 원<span class="math-cell">180건 × 55만 원 × 6%</span></td><td>5,070만 원<span class="math-cell">1,300건 × 65만 원 × 6%</span></td></tr>
+        <tr><th scope="row">숙소 QR 월 이용료</th><td>31.6만 원<span class="math-cell">4곳 × 79,000원</span></td><td>276.5만 원<span class="math-cell">35곳 × 79,000원</span></td><td>1,975만 원<span class="math-cell">250곳 × 79,000원</span></td></tr>
+        <tr><th scope="row">투어·유료 일정 참가권</th><td>15만 원<span class="math-cell">60매 × 25,000원 × 10%</span></td><td>250만 원<span class="math-cell">1,000매 × 25,000원 × 10%</span></td><td>2,500만 원<span class="math-cell">10,000매 × 25,000원 × 10%</span></td></tr>
+        <tr><th scope="row">예상 월매출</th><td><strong>185.1만 원</strong></td><td><strong>2,198.5만 원</strong></td><td><strong>1억 8,365만 원</strong></td></tr>
+      </tbody>
+    </table>
+    <p class="note">권역 가정에서 1인 1매로 보면 활성 15,000명 중 약 6.7%가 참가권을 삽니다. 기업 80곳은 별도 영업으로 확보한다고 가정합니다. 예약은 이용 완료 기준입니다.</p>
+  </div>
+  <footer class="foot"><span>가격·이용자·판매량은 사업 가정 · 부가세 제외 · 광고와 추가 수익원 제외</span><span class="page-no">15 / 20</span></footer>
+</section>
+
+<section class="slide" id="finance" data-title="월 손익 시뮬레이션" aria-labelledby="title-finance" hidden>
+  <header><p class="kicker">사업 모델 · 월 손익</p><h2 id="title-finance" tabindex="-1">초기 검증·권역 운영·다지역 확장</h2><p>가정 이용자와 판매량으로 추산한 월 손익입니다. 광고 매출 0원, 부가세 제외 기준입니다.</p></header>
+  <div class="slide-body stack">
+    <table class="fin" aria-label="세 가지 월간 사업 규모의 판매량, 매출과 비용">
+      <colgroup><col style="width:31%"><col style="width:23%"><col style="width:23%"><col style="width:23%"></colgroup>
+      <thead><tr><th scope="col">월간 지표</th><th scope="col">초기 검증</th><th scope="col">권역 운영</th><th scope="col">다지역 확장</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">활성 이용자 / 결제 기업</th><td>1,000명 / 8곳</td><td>15,000명 / 80곳</td><td>120,000명 / 600곳</td></tr>
+        <tr><th scope="row">유료 행사 / 참석 연인원</th><td>20건 / 160명</td><td>220건 / 2,640명</td><td>1,800건 / 28,800명</td></tr>
+        <tr><th scope="row">완료 예약 / 유료 숙소 QR</th><td>15건 / 4곳</td><td>180건 / 35곳</td><td>1,300건 / 250곳</td></tr>
+        <tr><th scope="row">예약·티켓 총 거래액</th><td>825만 원</td><td>1억 2,400만 원</td><td>10억 9,500만 원</td></tr>
+        <tr><th scope="row">플랫폼 매출</th><td>185.1만 원</td><td>2,198.5만 원</td><td>1억 8,365만 원</td></tr>
+        <tr><th scope="row">변동비 / 고정비</th><td>38.4 / 400만 원</td><td>496.5 / 1,400만 원</td><td>4,175 / 6,500만 원</td></tr>
+        <tr><th scope="row">추정 영업손익</th><td class="negative">−253.3만 원</td><td class="positive">+302만 원</td><td class="positive">+7,690만 원</td></tr>
+      </tbody>
+    </table>
+    <form class="calculator" id="event-model">
+      <label>권역의 유료 행사(건)<input id="event-count" type="number" min="0" max="100000" step="1" value="220" required></label>
+      <div><h3>월 추정 영업손익</h3><output id="event-profit" for="event-count" class="positive">+3,020,000원</output></div>
+      <p>예약·숙소 QR·티켓 판매량 유지 시 <strong>147건</strong>부터 흑자. 행사 운영료 단독이면 <strong>379건</strong>이 필요합니다.</p>
+      <a class="action" href="assets/simulation.html#simulation" target="_blank" rel="noopener">상세 계산표</a>
+    </form>
+    <p class="note">고정비는 인건비·기본 운영비, 변동비는 AI·지도·사진 저장, 결제 PG, 건별 지원을 포함합니다. 행사 1건은 49,000원 수입과 8,000원 건별 지원비를 가정합니다.</p>
+  </div>
+  <footer class="foot"><span>거래액에는 업체 몫이 포함됩니다. 매출은 운영료·수수료·QR 이용료 합계입니다.</span><span class="page-no">16 / 20</span></footer>
+</section>
+
+<section class="slide" id="revenue-members" data-title="모임 운영과 개인 유료화" aria-labelledby="title-revenue-members" hidden>
+  <header><p class="kicker">사업 모델 · 월 매출 가정</p><h2 id="title-revenue-members" tabindex="-1">모임 운영과 개인 유료화</h2><p>모임 Pro로 정원을 늘리고 새 멤버를 모집합니다. 개인은 추가 AI 사용과 여행 기록을 구매할 수 있습니다.</p></header>
+  <div class="slide-body stack revenue-optional">
+    <table class="matrix" aria-label="모임 운영과 개인 유료화">
+      <colgroup><col style="width:23%"><col style="width:42%"><col style="width:35%"></colgroup>
+      <thead><tr><th scope="col">상품</th><th scope="col">누가 무엇에 지불하나</th><th scope="col">권역 월매출 예시</th></tr></thead>
+      <tbody>
+        <tr class="pro-plan"><th scope="row">모임 Pro</th><td><strong class="pro-benefits">멤버 정원 확대 · 모임 홍보</strong>모임장이 모집글을 공개·공유하고 가입 현황을 확인합니다. 일정·예산 복제, 운영진 권한, 장부 내보내기도 월 구독에 포함합니다.</td><td>75모임 × 15,000원 = <strong>112.5만 원</strong><br><small>주최자 1,500명 중 5% 결제 가정</small></td></tr>
+        <tr><th scope="row">개인 Plus</th><td>회원이 통합 캘린더, 관심 일정 알림, 추가 AI 요약에 월 구독</td><td>300명 × 4,900원 = <strong>147만 원</strong><br><small>월 활성 15,000명 중 2% 가정</small></td></tr><tr><th scope="row">여행 1회권</th><td>가끔 여행을 준비하는 총무가 일정·비용 장부를 한 여행에 붙여 사용</td><td>75건 × 9,900원 = <strong>74.25만 원</strong></td></tr><tr><th scope="row">여행 앨범 PDF</th><td>참가자가 사진과 방문 동선을 묶은 여행 앨범을 제작</td><td>50건 × 7,900원 = <strong>39.5만 원</strong></td></tr><tr><th scope="row">스티커·테마 팩</th><td>모임 또는 개인이 대화·여행 화면 꾸미기 팩을 구매</td><td>100팩 × 2,900원 = <strong>29만 원</strong></td></tr><tr><th scope="row">편집 가능한 코스</th><td>여행자가 가이드 코스를 구매해 내 일정에 복사·수정</td><td>400건 × 9,900원 × 15% = <strong>59.4만 원</strong></td></tr></tbody>
+    </table>
+    <p class="strip">지역·관심사 모집란에 7일간 추가 노출하는 <a href="#revenue-partners">모임 모집 부스트</a>는 필요할 때 건별로 구매합니다.<br>모임 Pro의 지불 의사와 재사용을 먼저 확인하고, 개인 Plus는 AI 처리 비용과 함께 검증합니다. <a href="https://giry02.github.io/spotlog/reports/spotinmoim-demo-20261125/#business-members" target="_blank" rel="noopener">이전 사업모델</a></p>
+  </div>
+  <footer class="foot"><span>추가 사업 가설 · 기본 월 손익에 미포함 · 부가세 및 추가 비용 차감 전</span><span class="page-no">17 / 20</span></footer>
+</section>
+
+<section class="slide" id="revenue-partners" data-title="가이드 투어·광고·제휴" aria-labelledby="title-revenue-partners" hidden>
+  <header>
+    <div class="tour-demo-bar">
+      <p class="kicker">사업 모델 · 월 매출 가정</p>
+      <div class="tour-demo-actions">
+        <span class="note">광고 카드 → 시연 예약 → 내 여행에 담기</span>
+        <a class="action" href="../../#travel-tours" target="_blank" rel="noopener">여행 탭에서 투어 예약 시연</a>
+      </div>
+    </div>
+    <h2 id="title-revenue-partners" tabindex="-1">여행 탭에서 투어를 홍보하고 예약받습니다</h2>
+    <p>여행자는 날짜·가격·후기를 비교해 투어를 예약하고, 확정된 시간과 집결 장소를 내 여행 일정에 담아 일행과 공유합니다.</p>
+  </header>
+  <div class="slide-body stack revenue-optional">
+    <table class="matrix" aria-label="가이드 투어, 광고 및 제휴의 월매출 예시">
+      <colgroup><col style="width:23%"><col style="width:42%"><col style="width:35%"></colgroup>
+      <thead><tr><th scope="col">상품</th><th scope="col">누가 무엇에 지불하나</th><th scope="col">권역 월매출 예시</th></tr></thead>
+      <tbody>
+        <tr class="tour-offer">
+          <th scope="row">여행 탭 투어 홍보·예약</th>
+          <td>가이드·투어 업체가 코스·날짜·좌석을 등록합니다. 추가 노출은 ‘광고’로 표시하고, 예약 수수료는 이용 완료 건에 부과합니다.</td>
+          <td>
+            <span class="tour-charge">홍보비 · 10곳 × 15만 원 = <strong>150만 원</strong></span>
+            <span class="tour-charge">예약 수수료 · 120매 × 8만 원 × 10% = <strong>96만 원</strong></span>
+            <small>투어 예시 · 취소·환불 제외</small>
+          </td>
+        </tr>
+        <tr><th scope="row">지역 검색 광고</th><td>업체가 지역·업종에 맞는 광고 노출을 구매</td><td>20곳 × 15만 원 = <strong>300만 원</strong><br><small>기간형 예시 · 클릭형은 별도 검증</small></td></tr>
+        <tr><th scope="row">모임 모집 부스트</th><td>모임장이 공개 모집글을 지역·관심사 모집란에 7일간 추가 노출하는 상품을 건별로 구매</td><td>60건 × 9,900원 = <strong>59.4만 원</strong></td></tr>
+        <tr><th scope="row">외부 숙박·체험 예약 제휴</th><td>제휴사가 외부에서 결제·이용을 마친 예약에 수수료 지급</td><td>150건 × 20만 원 × 4% = <strong>120만 원</strong></td></tr>
+        <tr><th scope="row">기업·학교 연간 계약</th><td>여러 행사 일정, 담당자 협업, 장부 제출을 연간 계약</td><td>12곳 × 연 240만 원 ÷ 12 = <strong>월평균 240만 원</strong></td></tr>
+        <tr><th scope="row">관광기관 후원 코스</th><td>관광기관이 지역 테마 코스 제작·안내에 지불</td><td>월 2건 × 300만 원 = <strong>600만 원</strong><br><small>제작·영업 비용 차감 전</small></td></tr>
+      </tbody>
+    </table>
+    <p class="strip">투어 예시는 별도 가정입니다. 실제 집계에서는 투어 참가권·단체 예약·외부 제휴 중 해당 수수료를 한 번만 반영합니다. 같은 범위의 회당 운영료와 연간 계약도 한 번만 집계합니다.</p>
+  </div>
+  <footer class="foot"><span>추가 사업 가설 · 기본 월 손익에 미포함 · 부가세 및 추가 비용 차감 전</span><span class="page-no">18 / 20</span></footer>
+</section>
+
+<section class="slide" id="settlement" data-title="영수증과 수수료 정산" aria-labelledby="title-settlement" hidden>
+  <header><p class="kicker">운영과 정산</p><h2 id="title-settlement" tabindex="-1">참가비 장부와 플랫폼 정산</h2><p>영수증과 예치금을 함께 기록해 모임원의 추가 부담액을 계산합니다.</p></header>
+  <div class="slide-body split-evidence">
+    <div class="screens-pair">
+      <figure class="evidence"><img src="assets/app-receipt-20261202.jpg" alt="실제 약속의 정산에서 샘플 영수증 60,000원을 인식한 화면"><figcaption>약속의 영수증 OCR</figcaption></figure>
+      <figure class="evidence"><img src="assets/app-settlement-20261202.jpg" alt="고객 앱에서 508,000원 지출과 1인 부담액 63,500원을 표시한 화면"><figcaption>8인 행사 최종 정산</figcaption></figure>
+    </div>
+    <div class="reasons">
+      <article><h3>8명 고객 방문 · 1인 63,500원</h3><p>예산 56만 원, 예치금 40만 원입니다. 식사 384,000원과 교통 64,000원에 영수증 60,000원을 더해, 총지출 508,000원과 잔여 예산 52,000원을 확인합니다.</p></article>
+      <article><h3>티켓 25,000원 가정 · 1,400원</h3><p>플랫폼 수수료 2,500원에서 결제 PG 850원과 건별 지원 250원을 빼면 공통 비용 차감 전 1,400원이 남습니다.</p></article>
+      <article><h3>단체 예약 55만 원 가정 · 31,000원</h3><p>업체 직접 수납 시 6%인 33,000원을 청구합니다. 건별 지원비 2,000원을 뺀 금액입니다.</p></article>
+      <div class="deck-links"><a class="action" href="https://giry02.github.io/spotlog/rehearsal/#settlement" target="_blank" rel="noopener">정산 기능 시연</a><a class="action" href="https://www.tosspayments.com/about/fee" target="_blank" rel="noopener">PG 공개 수수료</a></div>
+    </div>
+  </div>
+  <footer class="foot"><span>8인 행사 정산 예시</span><span class="page-no">19 / 20</span></footer>
+</section>
+
+<section class="slide cover closing" id="complete" data-title="보고 완료" aria-labelledby="title-complete" hidden>
+  <header><p class="label">스팟인모임 개발 중간보고</p></header>
+  <div class="slide-body">
+    <div><h2 id="title-complete" tabindex="-1">감사합니다</h2><p class="intro">질의응답</p></div>
+  </div>
+  <footer class="foot"><span class="page-no">20 / 20</span></footer>
+</section>
+</div>
+<nav class="pager" aria-label="장표 이동">
+  <button type="button" id="previous" aria-label="이전 장표">← 이전</button>
+  <output id="slide-position" aria-live="polite">01 / 20</output>
+  <button type="button" id="next" aria-label="다음 장표">다음 →</button>
+</nav>
+</main>
+<dialog class="dialog" id="jump-dialog" aria-labelledby="jump-title">
+  <div class="dialog-head"><h2 id="jump-title">장표 목록</h2><button type="button" id="close-index">닫기</button></div>
+  <ol class="jump" id="slide-links"></ol>
+</dialog>
+<dialog class="dialog photo-dialog" id="photo-dialog" aria-labelledby="photo-title">
+  <div class="dialog-head"><h2 id="photo-title">기능 화면</h2><button type="button" id="close-photo">닫기</button></div>
+  <img id="photo-preview" alt="">
+</dialog>
+<script>
+'use strict'
+const viewer = document.getElementById('viewer')
+const stage = document.getElementById('stage')
+const slides = Array.from(stage.querySelectorAll('.slide'))
+const pages = new Map(slides.map((slide, index) => [slide.id, index]))
+const prev = document.getElementById('previous')
+const next = document.getElementById('next')
+const position = document.getElementById('slide-position')
+const dialog = document.getElementById('jump-dialog')
+const photoDialog = document.getElementById('photo-dialog')
+const links = document.getElementById('slide-links')
+const fullscreen = document.getElementById('fullscreen')
+const asPage = value => String(value).padStart(2, '0')
+let active = 0
+
+const indexLinks = slides.map((slide, index) => {
+  const listItem = document.createElement('li')
+  const link = document.createElement('a')
+  link.href = '#' + slide.id
+  link.textContent = asPage(index + 1) + '　' + slide.dataset.title
+  listItem.append(link)
+  links.append(listItem)
+  return link
+})
+
+function show(index, { updateUrl = false, focus = false } = {}) {
+  if (index < 0 || index >= slides.length) return
+  active = index
+  slides.forEach((slide, slideIndex) => { slide.hidden = slideIndex !== index })
+  indexLinks.forEach((link, linkIndex) => {
+    if (linkIndex === index) link.setAttribute('aria-current', 'page')
+    else link.removeAttribute('aria-current')
+  })
+  prev.disabled = index === 0
+  next.disabled = index === slides.length - 1
+  position.textContent = asPage(index + 1) + ' / ' + asPage(slides.length)
+  if (updateUrl && location.hash !== '#' + slides[index].id) {
+    history.pushState(null, '', '#' + slides[index].id)
+  }
+  if (focus) slides[index].querySelector('h1,h2').focus({ preventScroll: true })
+  window.scrollTo({ top: 0 })
+}
+
+function showFromUrl() {
+  const target = location.hash.slice(1)
+  if (target === 'demo' || target === 'next-step') {
+    history.replaceState(null, '', '#complete')
+    show(pages.get('complete'))
+    return
+  }
+  show(pages.get(target) ?? 0)
+}
+
+function updateScale() {
+  stage.style.setProperty('--zoom', String(stage.clientWidth / 1280))
+}
+
+prev.addEventListener('click', () => show(active - 1, { updateUrl: true }))
+next.addEventListener('click', () => show(active + 1, { updateUrl: true }))
+document.getElementById('open-index').addEventListener('click', () => dialog.showModal())
+document.getElementById('close-index').addEventListener('click', () => dialog.close())
+document.getElementById('close-photo').addEventListener('click', () => photoDialog.close())
+const photoTitle = document.getElementById('photo-title')
+const photoPreview = document.getElementById('photo-preview')
+stage.querySelectorAll('.evidence img').forEach(img => {
+  const figure = img.parentElement
+  const caption = figure.querySelector('figcaption').textContent
+  const button = document.createElement('button')
+  button.className = 'capture'
+  button.type = 'button'
+  button.setAttribute('aria-label', caption + ' 화면 확대')
+  figure.insertBefore(button, img)
+  button.append(img)
+  button.addEventListener('click', () => {
+    photoTitle.textContent = caption
+    photoPreview.alt = img.alt
+    photoPreview.src = img.src
+    photoDialog.showModal()
+  })
+})
+document.getElementById('print').addEventListener('click', () => window.print())
+fullscreen.hidden = !document.fullscreenEnabled
+fullscreen.addEventListener('click', () => {
+  const pending = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+  pending.catch(() => { fullscreen.textContent = '전체 화면 사용 불가' })
+})
+document.addEventListener('fullscreenchange', () => {
+  fullscreen.textContent = document.fullscreenElement ? '전체 화면 닫기' : '전체 화면'
+})
+document.addEventListener('click', event => {
+  const link = event.target.closest('a[href^="#"]')
+  if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+  const index = pages.get(link.hash.slice(1))
+  if (index === undefined) return
+  event.preventDefault()
+  if (dialog.open) dialog.close()
+  show(index, { updateUrl: true, focus: true })
+})
+document.addEventListener('keydown', event => {
+  if (dialog.open || photoDialog.open || event.ctrlKey || event.metaKey || event.altKey || event.target.closest('input,select,textarea,[contenteditable]')) return
+  const destinations = { ArrowLeft: active - 1, ArrowRight: active + 1, PageUp: active - 1, PageDown: active + 1, Home: 0, End: slides.length - 1 }
+  if (!(event.key in destinations)) return
+  event.preventDefault()
+  show(destinations[event.key], { updateUrl: true, focus: true })
+})
+window.addEventListener('popstate', showFromUrl)
+window.addEventListener('hashchange', showFromUrl)
+new ResizeObserver(updateScale).observe(stage)
+updateScale()
+showFromUrl()
+
+const eventCount = document.getElementById('event-count')
+const eventProfit = document.getElementById('event-profit')
+const won = new Intl.NumberFormat('ko-KR')
+document.getElementById('event-model').addEventListener('submit', event => event.preventDefault())
+eventCount.addEventListener('input', () => {
+  const valid = eventCount.validity.valid
+  const profit = 3020000 + (eventCount.valueAsNumber - 220) * 41000
+  const sign = profit < 0 ? '−' : profit > 0 ? '+' : ''
+  eventProfit.textContent = valid ? sign + won.format(Math.abs(profit)) + '원' : '0 이상 정수 입력'
+  eventProfit.classList.toggle('negative', valid && profit < 0)
+  eventProfit.classList.toggle('positive', valid && profit > 0)
+})
+</script>
+</body>
+</html>
