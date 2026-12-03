@@ -3,9 +3,9 @@ import type { HomeTripTemplate } from '../consumerPublicSeed';
 import type { HomeRegionReference } from '../homeDiscovery';
 import { isCurrentPublicTravelJournal, selectTravelHomeContent, type TravelHomeFilters } from './travelHomeModel.ts';
 
-export type TravelSection = 'recommended' | 'courses' | 'journals' | 'tours';
+export type TravelSection = 'recommended' | 'courses' | 'journals' | 'tours' | 'operator';
 export const travelLandingSection = (value: unknown): TravelSection =>
-  value === 'courses' || value === 'journals' || value === 'tours' ? value : 'recommended';
+  value === 'courses' || value === 'journals' || value === 'tours' || value === 'operator' ? value : 'recommended';
 
 /** Compose the existing public projection with current course destinations; never look up a personal library. */
 export function selectTravelLandingContent(templates: ReadonlyArray<HomeTripTemplate>, journals: ReadonlyArray<Journey>, places: ReadonlyArray<Place>, references: ReadonlyArray<HomeRegionReference>, filters: TravelHomeFilters) {

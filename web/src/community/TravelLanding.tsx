@@ -43,7 +43,7 @@ function Thumbnail({ src }: { src: string }) {
 
 /** The travel tab's public subhome. App retains all search, region and period state and destination actions. */
 export default function TravelLanding({ templates, journals, places, references, region, query, duration = 'ALL', onDurationChange, onClearFilters,
-  onOpen, onOpenJournal, onMyTrips, onCreateTrip, onJournals, onPlaces, onSavedPlaces, onOpenPlace, onTryCourse, savedCourseIds, onToggleCourseSaved, section: suppliedSection, onSectionChange, tourTrips, onAddTourBooking }: TravelLandingProps) {
+  onOpen, onOpenJournal, onMyTrips, onCreateTrip, onJournals, onPlaces, onSavedPlaces, onOpenPlace, onTryCourse, savedCourseIds, onToggleCourseSaved, section: suppliedSection, onSectionChange, tourTrips, onAddTourBooking, onOpenTourOperator }: TravelLandingProps) {
   const uid = useId(), [localSection, setLocalSection] = useState<TravelSection>('recommended');
   const section = travelLandingSection(suppliedSection ?? localSection);
   const setSection = (next: TravelSection) => { setLocalSection(next); onSectionChange?.(next); };
@@ -71,7 +71,7 @@ export default function TravelLanding({ templates, journals, places, references,
     </div>}
     {section !== 'tours' && filtered && <div className="travel-landing__conditions" aria-label="적용된 여행 조건"><span>{region || '전체 지역'}{duration !== 'ALL' ? ` · ${durationLabel}` : ''}{query.trim() ? ` · “${query.trim()}”` : ''}</span>{duration !== 'ALL' && <button type="button" onClick={() => onDurationChange('ALL')}>기간 전체 보기</button>}</div>}
     <div className="travel-landing__body" aria-live="polite" aria-atomic="false">
-      {onAddTourBooking && (section === 'recommended' || section === 'tours') && <TravelTourDiscovery region={region} query={query} onMore={section === 'recommended' ? () => setSection('tours') : undefined} tourTrips={tourTrips} onAddTourBooking={onAddTourBooking}/>}
+      {onAddTourBooking && (section === 'recommended' || section === 'tours') && <TravelTourDiscovery region={region} query={query} onMore={section === 'recommended' ? () => setSection('tours') : undefined} tourTrips={tourTrips} onAddTourBooking={onAddTourBooking} onOpenTourOperator={onOpenTourOperator}/>}
       {section === 'recommended' && <>
         <TravelHomeSections onTryCourse={onTryCourse} savedCourseIds={savedCourseIds} onToggleCourseSaved={onToggleCourseSaved} courses={projection.courses} journals={projection.journals} onOpenCourse={openCourse} onOpenJournal={id => { if (projection.journals.some(item => item.id === id)) onOpenJournal(id); }} onMoreCourses={() => setSection('courses')} onMoreJournals={() => setSection('journals')}/>
         {!projection.courses.length && !projection.journals.length && <div className="travel-landing__empty"><Route size={24} aria-hidden="true"/><p>선택한 조건의 공개 코스와 여행기가 없어요.</p>{filtered && onClearFilters && <button type="button" onClick={onClearFilters}>여행 조건 초기화</button>}</div>}

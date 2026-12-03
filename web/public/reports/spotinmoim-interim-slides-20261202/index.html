@@ -252,8 +252,8 @@ tbody th{font-weight:850}
 .tour-offer .tour-charge{display:block}
 .tour-demo-bar,.tour-demo-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
 .tour-demo-bar{justify-content:space-between}
-.tour-demo-actions .action{background:var(--blue);border-color:var(--blue);color:white}
-.tour-demo-actions .action:hover{background:var(--deep);border-color:var(--deep)}
+.tour-demo-actions .action:first-of-type{background:var(--blue);border-color:var(--blue);color:white}
+.tour-demo-actions .action:first-of-type:hover{background:var(--deep);border-color:var(--deep)}
 .pro-plan .pro-benefits{display:block;margin-bottom:4px;color:var(--deep)}
 @media(max-width:680px){
   .revenue-detail .fin :is(th,td){padding:6px 4px}
@@ -261,7 +261,9 @@ tbody th{font-weight:850}
   .revenue-detail .fin .people{font-size:13px}
   .revenue-optional .matrix :is(th,td){padding:6px 5px}
   .revenue-optional .strip{font-size:14px}
-  .tour-demo-actions .note{font-size:12px}
+  .tour-demo-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .tour-demo-actions .note{grid-column:1/-1;font-size:12px}
+  .tour-demo-actions .action{min-height:44px;justify-content:center;text-align:center;font-size:13px}
 }
 .feature-overview{align-items:stretch}
 .feature-overview h3 a{color:inherit}
@@ -630,10 +632,11 @@ tbody th{font-weight:850}
   <header>
     <div class="tour-demo-bar">
       <p class="kicker">사업 모델 · 월 매출 가정</p>
-      <div class="tour-demo-actions">
-        <span class="note">광고 카드 → 시연 예약 → 내 여행에 담기</span>
+      <nav class="tour-demo-actions" aria-label="가이드 투어 시연">
+        <span class="note">업체 등록 → 홍보 → 여행자 예약 → 예약·참가 인원 확인</span>
+        <a class="action" href="../../#tour-operator" target="_blank" rel="noopener">가이드·업체 운영 시연</a>
         <a class="action" href="../../#travel-tours" target="_blank" rel="noopener">여행 탭에서 투어 예약 시연</a>
-      </div>
+      </nav>
     </div>
     <h2 id="title-revenue-partners" tabindex="-1">여행 탭에서 투어를 홍보하고 예약받습니다</h2>
     <p>여행자는 날짜·가격·후기를 비교해 투어를 예약하고, 확정된 시간과 집결 장소를 내 여행 일정에 담아 일행과 공유합니다.</p>
