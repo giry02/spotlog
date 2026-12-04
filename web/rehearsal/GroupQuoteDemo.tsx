@@ -36,11 +36,12 @@ export default function GroupQuoteDemo({ onSelectVenue, requestDefaults }: {
   onSelectVenue: (venue: Venue) => void;
   requestDefaults?: RequestDefaults;
 }) {
+  const [reportDemo] = useState(() => new URLSearchParams(window.location.search).get('demo') === 'report');
   const [sample, setSample] = useState(() => {
     const initial = quoteRequestSample();
     return requestDefaults ? applyRequestDefaults(initial, requestDefaults) : initial;
   });
-  const [request, setRequest] = useState<QuoteRequest | null>(null);
+  const [request, setRequest] = useState<QuoteRequest | null>(() => reportDemo ? sample : null);
   const [selectedId, setSelectedId] = useState('');
   const [confirmed, setConfirmed] = useState<Venue | null>(null);
   const [appliedDefaults, setAppliedDefaults] = useState(requestDefaults);
@@ -50,8 +51,9 @@ export default function GroupQuoteDemo({ onSelectVenue, requestDefaults }: {
   if (appliedDefaults !== requestDefaults) {
     setAppliedDefaults(requestDefaults);
     if (requestDefaults) {
-      setSample(applyRequestDefaults(sample, requestDefaults));
-      setRequest(null);
+      const next = applyRequestDefaults(sample, requestDefaults);
+      setSample(next);
+      setRequest(reportDemo ? next : null);
       setSelectedId('');
       setConfirmed(null);
     }

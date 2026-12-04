@@ -5,7 +5,8 @@ import type { Journey } from '../data';
 import { Button, Field } from '../ui';
 import { createDemoTravelTours, type TravelTour, type TravelTourBooking, type TravelTourSession } from './travelTours';
 import { isUpcomingTourSession, readTourOperatorState, recordTourReservation, remainingTourSeats, selectPublishedTravelTours,
-  TOUR_OPERATOR_CHANGE_EVENT, TOUR_OPERATOR_STORAGE_KEY, type TourOperatorState, type TourReservation } from './tourOperatorStore';
+  TOUR_OPERATOR_CHANGE_EVENT, type TourOperatorState, type TourReservation } from './tourOperatorStore';
+import { isTourReportDemo, tourWorkspaceStorage, tourWorkspaceStorageKey } from './tourReportDemo';
 import './travel-tours.css';
 
 export interface TravelToursActions {
@@ -23,7 +24,7 @@ const availableSeats = (session: TravelTourSession, state: TourOperatorState) =>
   isUpcomingTourSession(session) ? remainingTourSeats(session, state) : 0;
 
 const readTourState = (): TourOperatorState => {
-  try { return readTourOperatorState(window.localStorage); }
+  try { return readTourOperatorState(tourWorkspaceStorage()); }
   catch { return { listings: [], reservations: [] }; }
 };
 
@@ -97,7 +98,7 @@ function TourBookingSheet({ tour, tourTrips, state, onAddTourBooking, onClose }:
     setError('');
     setSaving(true);
     try {
-      const saved = await recordTourReservation({ tourId: tour.id, sessionId, partySize: existing?.partySize ?? partySize }, createDemoTravelTours(), window.localStorage);
+      const saved = await recordTourReservation({ tourId: tour.id, sessionId, partySize: existing?.partySize ?? partySize }, createDemoTravelTours(), tourWorkspaceStorage());
       setTargetId(compatible[0]?.id ?? '');
       setReceipt(saved);
     } catch (cause) {
@@ -194,7 +195,7 @@ export function TravelTourDiscovery({ region, query, onMore, tourTrips = [], onA
   const selected = tours.find(tour => tour.id === selectedId);
   useEffect(() => {
     const refresh = () => setState(readTourState());
-    const onStorage = (event: StorageEvent) => { if (event.key === TOUR_OPERATOR_STORAGE_KEY || event.key === null) refresh(); };
+    const onStorage = (event: StorageEvent) => { if (event.key === tourWorkspaceStorageKey() || event.key === null) refresh(); };
     window.addEventListener('storage', onStorage);
     window.addEventListener(TOUR_OPERATOR_CHANGE_EVENT, refresh);
     return () => {
@@ -206,7 +207,9 @@ export function TravelTourDiscovery({ region, query, onMore, tourTrips = [], onA
   const scope = normalize(region);
   const filtered = tours.filter(tour => (!scope || normalize(tour.region) === scope)
     && (!search || normalize([tour.title, tour.operator, tour.area, tour.category, tour.description].join(' ')).includes(search)));
-  const featured = filtered.find(tour => tour.sponsored);
+  const firstBookableAd = isTourReportDemo() ? filtered.find(tour => tour.sponsored && tour.sessions.some(session =>
+    availableSeats(session, state) > 0 && !state.reservations.some(item => item.sessionId === session.id))) : undefined;
+  const featured = firstBookableAd ?? filtered.find(tour => tour.sponsored);
   const rows = filtered.filter(tour => tour !== featured);
   if (!onAddTourBooking || onMore && !filtered.length) return null;
   return (

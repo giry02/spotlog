@@ -97,6 +97,7 @@ import TravelLanding, { type TravelSection } from './community/TravelLanding';
 import { travelLandingSection } from './community/travelLandingModel';
 import { createDemoTravelTours, type TravelTourBooking } from './community/travelTours';
 import { readTourOperatorState, selectPublishedTravelTours } from './community/tourOperatorStore';
+import { tourWorkspaceStorage } from './community/tourReportDemo';
 import { placeTravelTourBooking } from './community/travelTourPlacement';
 import ConversationInbox from './together/ConversationInboxView';
 import { acceptConversationInboxView, createConversationInboxView, resolveConversationInboxView } from './together/conversationInboxState';
@@ -1521,7 +1522,7 @@ function SpotlogApp() {
   };
   const addTravelTourBooking = (request: TravelTourBooking, journeyId?: string): string | null => {
     let state;
-    try { state = readTourOperatorState(window.localStorage); }
+    try { state = readTourOperatorState(tourWorkspaceStorage()); }
     catch { return '시연 예약을 읽지 못했어요. 브라우저 저장 설정을 확인해 주세요.'; }
     const receipt = state.reservations.find(item => item.tourId === request.tourId && item.sessionId === request.sessionId && item.partySize === request.partySize);
     const tour = selectPublishedTravelTours(state, createDemoTravelTours()).find(item => item.id === request.tourId);

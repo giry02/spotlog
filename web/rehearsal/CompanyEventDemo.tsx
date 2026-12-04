@@ -55,6 +55,25 @@ function exampleConditions(): Conditions {
   };
 }
 
+function exampleConfirmedPlan(conditions: Conditions): Plan {
+  const venue = businessVenueExamples[0];
+  return {
+    conditions,
+    venue: {
+      name: venue.name, total: estimateBusinessVenue(venue, conditions.attendees),
+      date: conditions.date, time: '18:00', guests: conditions.attendees,
+    },
+    confirmed: true,
+  };
+}
+
+function sampleExpenseRows(meal?: { name: string; amount: number }): Expense[] {
+  if (!meal) return [...exampleExpenses];
+  return [exampleExpenses[0], {
+    ...exampleExpenses[1], title: `${meal.name} 식사비`, amount: meal.amount,
+  }];
+}
+
 function toMinutes(time: string) {
   const [hours, minutes] = time.split(':').map(Number);
   return hours * 60 + minutes;
@@ -146,13 +165,15 @@ interface CompanyEventDemoProps {
 }
 
 export default function CompanyEventDemo({ venue, onRequestQuote }: CompanyEventDemoProps) {
+  const [reportDemo] = useState(() => new URLSearchParams(window.location.search).get('demo') === 'report');
   const [conditions, setConditions] = useState(exampleConditions);
   const [search, setSearch] = useState(() => venueSearch(conditions));
   const [placeChoice, setPlaceChoice] = useState<CompanyVenueChoice>();
-  const [plan, setPlan] = useState<Plan>();
-  const [editing, setEditing] = useState(true);
+  const [plan, setPlan] = useState<Plan | undefined>(() => reportDemo ? exampleConfirmedPlan(conditions) : undefined);
+  const [editing, setEditing] = useState(!reportDemo);
   const [guest, setGuest] = useState(false);
-  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [expenses, setExpenses] = useState<Expense[]>(() =>
+    plan?.venue ? sampleExpenseRows({ name: plan.venue.name, amount: plan.venue.total }) : []);
   const [receipt, setReceipt] = useState<SettlementReceipt>();
   const [expenseAmount, setExpenseAmount] = useState('');
   const [reportOpen, setReportOpen] = useState(false);
@@ -170,9 +191,7 @@ export default function CompanyEventDemo({ venue, onRequestQuote }: CompanyEvent
   const mealExpense = plan?.venue ? { name: plan.venue.name, amount: plan.venue.total }
     : plan && placeExample ? { name: placeExample.name, amount: estimateBusinessVenue(placeExample, plan.conditions.attendees) }
       : undefined;
-  const sampleExpenses = mealExpense ? [exampleExpenses[0], {
-    ...exampleExpenses[1], title: `${mealExpense.name} 식사비`, amount: mealExpense.amount,
-  }] : exampleExpenses;
+  const sampleExpenses = sampleExpenseRows(mealExpense);
   const { stops: schedule, dinnerTime } = plan ? itinerary(plan) : { stops: [], dinnerTime: '' };
   const newVenue = venue && !sameVenue(venue, plan?.venue) ? venue : undefined;
   const venueIssues = newVenue && plan ? quoteIssues(newVenue, plan.conditions) : [];
@@ -269,7 +288,9 @@ export default function CompanyEventDemo({ venue, onRequestQuote }: CompanyEvent
   }
 
   return <div className="business-rehearsal company-event-demo">
-    <p className="business-rehearsal__meta">입력한 조건에 정해진 규칙을 적용해 시연 일정을 만듭니다. 손님 안내를 미리 보고 영수증을 붙인 정산표를 만들어 보세요.</p>
+    <p className="business-rehearsal__meta">{reportDemo
+      ? '부산 고객 방문의 시연용 일정과 지출을 불러왔어요. 손님 안내를 보거나 행사 조건을 수정할 수 있어요.'
+      : '입력한 조건에 정해진 규칙을 적용해 시연 일정을 만듭니다. 손님 안내를 미리 보고 영수증을 붙인 정산표를 만들어 보세요.'}</p>
     <CompanyEventDigest/>
     {editing ? <section className="business-rehearsal__card" aria-label="행사 조건">
       <form className="company-event-demo__form" ref={conditionForm} onChange={event => setSearch(venueSearch(readConditions(event.currentTarget)))} onSubmit={createPlan}>

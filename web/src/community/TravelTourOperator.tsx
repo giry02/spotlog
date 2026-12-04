@@ -10,8 +10,9 @@ import { Button, Field } from '../ui';
 import { createDemoTravelTours, type TravelTour } from './travelTours';
 import {
   publishTourPromotion, readTourOperatorState, registerTourDraft,
-  TOUR_OPERATOR_CHANGE_EVENT, TOUR_OPERATOR_STORAGE_KEY, type TourDraftInput, type TourOperatorState,
+  TOUR_OPERATOR_CHANGE_EVENT, type TourDraftInput, type TourOperatorState,
 } from './tourOperatorStore';
+import { isTourReportDemo, tourWorkspaceStorage, tourWorkspaceStorageKey } from './tourReportDemo';
 import './tour-operator.css';
 
 type MeetingChoice = TravelTour['meeting'] & {
@@ -29,7 +30,7 @@ const errorCopy = (error: unknown) => error instanceof Error ? error.message : '
 
 function readWorkspace(): { state: TourOperatorState; error: string } {
   try {
-    return { state: readTourOperatorState(window.localStorage), error: '' };
+    return { state: readTourOperatorState(tourWorkspaceStorage()), error: '' };
   } catch (error) {
     return { state: { listings: [], reservations: [] }, error: errorCopy(error) };
   }
@@ -164,7 +165,7 @@ export default function TravelTourOperator({ places, onTravel }: {
 
   useEffect(() => {
     const refresh = () => setWorkspace(readWorkspace());
-    const onStorage = (event: StorageEvent) => { if (event.key === TOUR_OPERATOR_STORAGE_KEY || event.key === null) refresh(); };
+    const onStorage = (event: StorageEvent) => { if (event.key === tourWorkspaceStorageKey() || event.key === null) refresh(); };
     window.addEventListener('storage', onStorage);
     window.addEventListener(TOUR_OPERATOR_CHANGE_EVENT, refresh);
     return () => {
@@ -183,7 +184,7 @@ export default function TravelTourOperator({ places, onTravel }: {
   }
 
   const register = async (input: TourDraftInput) => {
-    const updated = await registerTourDraft(input, window.localStorage);
+    const updated = await registerTourDraft(input, tourWorkspaceStorage());
     setWorkspace({ state: updated, error: '' });
     setRegistrationOpen(false);
     setNotice('투어를 등록했어요. 홍보를 올리면 여행 탭에 표시됩니다.');
@@ -194,7 +195,7 @@ export default function TravelTourOperator({ places, onTravel }: {
     setNotice('');
     setPromoting(tour.id);
     try {
-      const updated = await publishTourPromotion(tour.id, window.localStorage);
+      const updated = await publishTourPromotion(tour.id, tourWorkspaceStorage());
       setWorkspace({ state: updated, error: '' });
       setNotice(`${tour.title} 홍보를 여행 탭에 올렸어요.`);
     } catch (error) {
@@ -212,7 +213,9 @@ export default function TravelTourOperator({ places, onTravel }: {
       </div>
       <Button size="compact" onClick={() => setRegistrationOpen(true)} aria-haspopup="dialog"><Plus size={17} aria-hidden="true" />투어 등록</Button>
     </header>
-    <p className="tour-operator__intro">투어 등록과 예약 내역은 이 브라우저에 저장됩니다.</p>
+    <p className="tour-operator__intro">{isTourReportDemo()
+      ? '예시 투어와 2명이 예약한 내역이 들어 있어요. 미게시 투어로 홍보부터 체험할 수 있습니다.'
+      : '투어 등록과 예약 내역은 이 브라우저에 저장됩니다.'}</p>
     {error && <p className="ui-error" role="alert">{error}</p>}
     {notice && <p className="tour-operator__notice" role="status">{notice}</p>}
     <section className="tour-operator__section" aria-labelledby={`${uid}-listings`}>
