@@ -12,7 +12,7 @@ import {
   publishTourPromotion, readTourOperatorState, registerTourDraft,
   TOUR_OPERATOR_CHANGE_EVENT, type TourDraftInput, type TourOperatorState,
 } from './tourOperatorStore';
-import { isTourReportDemo, tourWorkspaceStorage, tourWorkspaceStorageKey } from './tourReportDemo';
+import { hasUnpublishedReportDraft, isTourReportDemo, prepareNextReportTourDraft, tourWorkspaceStorage, tourWorkspaceStorageKey } from './tourReportDemo';
 import './tour-operator.css';
 
 type MeetingChoice = TravelTour['meeting'] & {
@@ -159,6 +159,8 @@ export default function TravelTourOperator({ places, onTravel }: {
   const [notice, setNotice] = useState('');
   const [registrationOpen, setRegistrationOpen] = useState(false);
   const [promoting, setPromoting] = useState('');
+  const [preparing, setPreparing] = useState(false);
+  const reportDemo = isTourReportDemo();
   const sample = useMemo(() => createDemoTravelTours()[0], []);
   const meetings = useMemo(() => collectMeetings(places, sample), [places, sample]);
   const { state, error } = workspace;
@@ -168,11 +170,13 @@ export default function TravelTourOperator({ places, onTravel }: {
     const onStorage = (event: StorageEvent) => { if (event.key === tourWorkspaceStorageKey() || event.key === null) refresh(); };
     window.addEventListener('storage', onStorage);
     window.addEventListener(TOUR_OPERATOR_CHANGE_EVENT, refresh);
+    if (reportDemo) window.addEventListener('focus', refresh);
     return () => {
       window.removeEventListener('storage', onStorage);
       window.removeEventListener(TOUR_OPERATOR_CHANGE_EVENT, refresh);
+      if (reportDemo) window.removeEventListener('focus', refresh);
     };
-  }, []);
+  }, [reportDemo]);
 
   const toursById = new Map([[sample.id, sample], ...state.listings.map(({ tour }) => [tour.id, tour] as const)]);
   const reservations = state.reservations.filter(reservation => toursById.has(reservation.tourId))
@@ -205,6 +209,21 @@ export default function TravelTourOperator({ places, onTravel }: {
     }
   };
 
+  const prepareNext = async () => {
+    if (preparing) return;
+    setNotice('');
+    setPreparing(true);
+    try {
+      const updated = await prepareNextReportTourDraft();
+      setWorkspace({ state: updated, error: '' });
+      setNotice('다음 시연용 투어를 등록했어요. 홍보를 올리면 여행 탭에 표시됩니다.');
+    } catch (error) {
+      setWorkspace(current => ({ ...current, error: errorCopy(error) }));
+    } finally {
+      setPreparing(false);
+    }
+  };
+
   return <section className="tour-operator" aria-labelledby={`${uid}-operator`}>
     <header className="tour-operator__header">
       <div>
@@ -213,13 +232,14 @@ export default function TravelTourOperator({ places, onTravel }: {
       </div>
       <Button size="compact" onClick={() => setRegistrationOpen(true)} aria-haspopup="dialog"><Plus size={17} aria-hidden="true" />투어 등록</Button>
     </header>
-    <p className="tour-operator__intro">{isTourReportDemo()
+    <p className="tour-operator__intro">{reportDemo
       ? '예시 투어와 2명이 예약한 내역이 들어 있어요. 미게시 투어로 홍보부터 체험할 수 있습니다.'
       : '투어 등록과 예약 내역은 이 브라우저에 저장됩니다.'}</p>
     {error && <p className="ui-error" role="alert">{error}</p>}
     {notice && <p className="tour-operator__notice" role="status">{notice}</p>}
     <section className="tour-operator__section" aria-labelledby={`${uid}-listings`}>
       <h3 id={`${uid}-listings`}>등록한 투어</h3>
+      {reportDemo && !hasUnpublishedReportDraft(state) && <Button variant="secondary" size="compact" loading={preparing} onClick={() => void prepareNext()}>다음 예시 투어 준비</Button>}
       {!state.listings.length ? <p className="tour-operator__empty">등록한 투어가 없어요. 투어 등록에서 예시를 채워 시연할 수 있어요.</p> :
         <ul className="tour-operator__list">{state.listings.map(({ tour, published }) => {
           const session = tour.sessions[0];

@@ -1,8 +1,9 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Check, MapPin, MessageCircle, Sparkles } from 'lucide-react';
 import { placeCatalog, placeKindLabel, type Place } from '../src/data';
-import { preparePlaceAssistant } from '../src/placeAssistantModel';
+import { placeAssistantPromptLimit, preparePlaceAssistant } from '../src/placeAssistantModel';
 import { buildCreationGroupDraft, buildCreationPlans, interpretCreationPrompt, validateCreationBrief } from '../src/together/creationPlanner';
+import { isInReportLocality, reportLocality, reportNightCountIssue, reportRequestedPlaceCount, reportUnverifiedConditions } from './reportAiConditions';
 import './report-ai-demos.css';
 
 export type ReportAiScene = 'ai-place' | 'ai-group' | 'ai-trip' | 'appointment-chat';
@@ -12,7 +13,7 @@ const placeExample = '부산 해운대에서 식사할 식당 3곳을 찾아주�
 const groupExample = '부산에서 바다 사진을 찍고 산책하는 모임을 만들고 싶어요. 처음 참여하는 분도 환영해요.';
 const tripExample = '부산 해운대구에서 가족 4명이 1박 2일 여행을 해요. 산책하고 점심 먹은 뒤 카페에 가고 싶어요.';
 
-function ExamplePrompt({ example, label, children }: { example: string; label: string; children: (prompt: string) => ReactNode }) {
+function ExamplePrompt({ example, label, maxLength = 250, children }: { example: string; label: string; maxLength?: number; children: (prompt: string) => ReactNode }) {
   const [input, setInput] = useState(example);
   const [applied, setApplied] = useState({ prompt: example, revision: 0 });
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -22,7 +23,7 @@ function ExamplePrompt({ example, label, children }: { example: string; label: s
   return <>
     <form className="business-rehearsal__card report-demo__prompt" onSubmit={submit}>
       <label>요청 문장
-        <textarea rows={2} maxLength={250} aria-label="요청 문장" required value={input} onChange={event => setInput(event.currentTarget.value)}/>
+        <textarea rows={2} maxLength={maxLength} aria-label="요청 문장" required value={input} onChange={event => setInput(event.currentTarget.value)}/>
       </label>
       <button type="submit" className="business-rehearsal__button" disabled={!input.trim()}><Sparkles size={16} aria-hidden="true"/>{label}</button>
     </form>
@@ -41,24 +42,41 @@ function PlaceDetails({ place }: { place: Place }) {
   </details>;
 }
 
+function ReportChecks({ conditions }: { conditions: readonly string[] }) {
+  if (!conditions.length) return null;
+  return <div className="report-demo__checks">
+    <strong>방문 전 확인할 조건</strong>
+    <p>{conditions.join(' · ')}</p>
+    <p>등록 자료에서 확인되지 않았어요. 업체나 현장에서 직접 확인해 주세요.</p>
+  </div>;
+}
+
 function PlaceResults({ prompt }: { prompt: string }) {
   const result = preparePlaceAssistant({ prompt }, placeCatalog);
-  const count = Number(prompt.match(/\b(\d{1,2})\s*곳/)?.[1]) || 3;
-  const places = result.localPlaceIds.slice(0, Math.min(count, 8)).flatMap(id => {
+  const locality = reportLocality(prompt, result.region);
+  const { count, issue: countIssue } = reportRequestedPlaceCount(prompt);
+  const issue = result.issue || locality.issue || countIssue;
+  const places = issue ? [] : result.localPlaceIds.flatMap(id => {
     const place = placeById.get(id);
-    return place ? [place] : [];
-  });
+    return place && isInReportLocality(place, locality.labels) ? [place] : [];
+  }).slice(0, count);
+  const unverified = reportUnverifiedConditions(prompt, result.unverified);
+  const area = [result.region, ...locality.labels].filter(Boolean).join(' ');
   return <section className="business-rehearsal__card report-demo__results" aria-label="장소 추천 결과">
     <h2>장소 추천 결과 {places.length}곳</h2>
-    {result.issue || !places.length ? <p role="status">{result.issue || '조건에 맞는 등록 장소가 없어요. 지역이나 장소 종류를 바꿔 보세요.'}</p>
+    {area && !issue && <p className="business-rehearsal__meta">검색 지역 · {area}</p>}
+    {!issue && <ReportChecks conditions={unverified}/>}
+    {issue || !places.length ? <p role="status">{issue || '이 지역에서 조건에 맞는 등록 장소가 없어요. 지역이나 장소 종류를 바꿔 보세요.'}</p>
       : <ul className="report-demo__list">{places.map(place => <li key={place.id}><PlaceDetails place={place}/></li>)}</ul>}
-    {result.unverified.length > 0 && <p className="business-rehearsal__meta">방문 전 확인 · {result.unverified.join(' · ')}</p>}
   </section>;
 }
 
 function GroupResult({ prompt }: { prompt: string }) {
-  const brief = interpretCreationPrompt(prompt, { purpose: 'GROUP' });
-  const issues = validateCreationBrief(brief);
+  const parsed = interpretCreationPrompt(prompt, { purpose: 'GROUP' });
+  const region = parsed.region.split(' ')[0];
+  const locality = reportLocality(prompt, region);
+  const brief = locality.labels.length ? { ...parsed, region: [region, ...locality.labels].join(' ') } : parsed;
+  const issues = [locality.issue, ...validateCreationBrief(brief)].filter(Boolean);
   const draft = buildCreationGroupDraft(brief);
   const [name, setName] = useState(draft.name);
   const [introduction, setIntroduction] = useState(draft.introduction);
@@ -73,6 +91,7 @@ function GroupResult({ prompt }: { prompt: string }) {
       <dl className="report-demo__facts">
         <dt>활동 지역</dt><dd>{draft.region}</dd>
         <dt>첫 활동</dt><dd>{draft.firstActivityIdea}</dd>
+        {draft.welcome && <><dt>참여 안내</dt><dd>{draft.welcome}</dd></>}
       </dl>
       <button className="business-rehearsal__button business-rehearsal__button--secondary" type="button" disabled={!name.trim() || !introduction.trim() || confirmed} onClick={() => setConfirmed(true)}><Check size={16} aria-hidden="true"/>초안 확인</button>
       {confirmed && <p className="report-demo__status" role="status">모임 초안 ‘{name}’을 확인했어요.</p>}
@@ -82,16 +101,32 @@ function GroupResult({ prompt }: { prompt: string }) {
 
 function TripResult({ prompt }: { prompt: string }) {
   const brief = interpretCreationPrompt(prompt, { purpose: 'TRIP' });
-  const issues = validateCreationBrief(brief);
-  const plan = buildCreationPlans(brief, placeCatalog)[0];
+  const region = brief.region.split(' ')[0];
+  const locality = reportLocality(prompt, region);
+  const area = [region, ...locality.labels].filter(Boolean).join(' ');
+  const issues = [reportNightCountIssue(prompt), locality.issue, ...validateCreationBrief(brief)].filter(Boolean);
+  const catalog = locality.labels.length ? placeCatalog.filter(place => isInReportLocality(place, locality.labels)) : placeCatalog;
+  const plan = issues.length ? undefined : buildCreationPlans(brief, catalog)[0];
+  const checks = reportUnverifiedConditions(prompt);
+  const inputNotes = brief.notes.split('\n').filter(Boolean);
+  const notes = plan?.unknowns ?? [];
   const [dayNumber, setDayNumber] = useState(1);
   const [checked, setChecked] = useState(false);
   const day = plan?.days.find(item => item.day === dayNumber);
   return <section className="business-rehearsal__card report-demo__results" aria-label="여행 초안 결과">
     <h2>여행 초안</h2>
-    {issues.length || !plan ? <p role="status">{issues.join(' ') || '일정에 넣을 장소가 없어요. 지역과 하고 싶은 활동을 바꿔 보세요.'}</p> : <>
+    {issues.length || !plan ? <p role="status">{issues.join(' ') || (area ? area + '에서 일정에 넣을 등록 장소를 찾지 못했어요. 지역이나 활동을 바꿔 보세요.' : '일정에 넣을 장소가 없어요. 지역과 하고 싶은 활동을 바꿔 보세요.')}</p> : <>
       <h3>{plan.title}</h3>
-      <p className="business-rehearsal__meta">{brief.region} · {plan.days.length}일{brief.people ? ' · ' + brief.people + '명' : ''}</p>
+      <p className="business-rehearsal__meta">{area || brief.region} · {plan.days.length}일{brief.people ? ' · ' + brief.people + '명' : ''}</p>
+      {(brief.date || brief.budgetPerPerson !== undefined) && <dl className="report-demo__facts">
+        {brief.date && <><dt>요청한 날짜</dt><dd>{brief.date}{brief.endDate ? ' ~ ' + brief.endDate : ' 출발'}</dd></>}
+        {brief.budgetPerPerson !== undefined && <><dt>요청한 1인 예산</dt><dd>{brief.budgetPerPerson.toLocaleString('ko-KR')}원</dd></>}
+      </dl>}
+      <ReportChecks conditions={checks}/>
+      {inputNotes.length > 0 && <div className="report-demo__checks">
+        <strong>입력에서 확인할 내용</strong>
+        <ul>{inputNotes.map(note => <li key={note}>{note}</li>)}</ul>
+      </div>}
       <div className="report-demo__days" role="group" aria-label="여행 날짜">
         {plan.days.map(item => <button type="button" key={item.day} aria-pressed={item.day === dayNumber} onClick={() => setDayNumber(item.day)}>DAY {item.day}</button>)}
       </div>
@@ -99,6 +134,10 @@ function TripResult({ prompt }: { prompt: string }) {
         {day?.placeIds.map(id => { const place = placeById.get(id); return place && <li key={id}><PlaceDetails place={place}/></li>; })}
       </ol>
       {!day?.placeIds.length && <p>이날 들를 곳을 추가로 정해 주세요.</p>}
+      {notes.length > 0 && <details className="report-demo__checks">
+        <summary>일정에서 확인할 내용 {notes.length}건</summary>
+        <ul>{notes.map(note => <li key={note}>{note}</li>)}</ul>
+      </details>}
       <button className="business-rehearsal__button business-rehearsal__button--secondary" type="button" disabled={checked} onClick={() => setChecked(true)}><Check size={16} aria-hidden="true"/>일정 확인</button>
       {checked && <p className="report-demo__status" role="status">{plan.days.length}일 여행 초안을 확인했어요.</p>}
     </>}
@@ -164,8 +203,8 @@ function AppointmentChat() {
 
 export default function ReportAiDemos({ scene }: { scene: ReportAiScene }) {
   return <div className="business-rehearsal report-demo">
-    <p className="business-rehearsal__status">{scene === 'appointment-chat' ? '시연 데이터 · 가상 대화와 미리 준비한 요약을 확인할 수 있어요.' : '시연 데이터 · 미리 채운 예시와 등록 장소를 사용해요.'}</p>
-    {scene === 'ai-place' && <ExamplePrompt example={placeExample} label="조건으로 장소 다시 찾기">{prompt => <PlaceResults prompt={prompt}/>}</ExamplePrompt>}
+    <p className="business-rehearsal__status">{scene === 'appointment-chat' ? '시연 데이터 · 가상 대화와 미리 준비한 요약을 확인할 수 있어요.' : '시연 데이터 · 입력 조건과 등록 장소로 결과를 만들어요.'}</p>
+    {scene === 'ai-place' && <ExamplePrompt example={placeExample} label="조건으로 장소 다시 찾기" maxLength={placeAssistantPromptLimit}>{prompt => <PlaceResults prompt={prompt}/>}</ExamplePrompt>}
     {scene === 'ai-group' && <ExamplePrompt example={groupExample} label="모임 초안 다시 만들기">{prompt => <GroupResult prompt={prompt}/>}</ExamplePrompt>}
     {scene === 'ai-trip' && <ExamplePrompt example={tripExample} label="여행 초안 다시 만들기">{prompt => <TripResult prompt={prompt}/>}</ExamplePrompt>}
     {scene === 'appointment-chat' && <AppointmentChat/>}

@@ -126,3 +126,15 @@
   color: var(--business-accent);
   font-weight: 650;
 }
+
+.report-demo__checks {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--paper);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.report-demo__checks p, .report-demo__checks ul { margin: 4px 0 0; }
+.report-demo__checks ul { padding-inline-start: 18px; }
+.report-demo__checks summary { cursor: pointer; font-weight: 650; }

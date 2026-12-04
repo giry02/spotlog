@@ -49,10 +49,12 @@ function Rehearsal() {
   const routeScene = scene === 'route-appointment' || scene === 'route-travel' || scene === 'route-days' ? scene : null;
   const businessScene = isBusinessScene(scene);
   const reportAiScene = reportAiScenes.find(key => key === scene);
-  const reportMode = new URLSearchParams(window.location.search).get('demo') === 'report';
+  const query = new URLSearchParams(window.location.search);
+  const reportMode = query.get('demo') === 'report';
+  const reportSettlement = reportMode && scene === 'company-event' && query.get('view') === 'settlement';
   const reportSection = scene === 'company-event' ? 'business' : scene === 'group-quotes' ? 'business-quotes' : 'run';
   const interimSection = reportAiScene === 'appointment-chat' ? 'chat' : reportAiScene ? 'assistant'
-    : businessScene ? 'company' : scene === 'settlement' ? 'settlement' : routeScene ? 'routes' : 'places';
+    : reportSettlement || scene === 'settlement' ? 'settlement' : businessScene ? 'company' : routeScene ? 'routes' : 'places';
   const reportHref = reportMode || reportAiScene
     ? `../reports/spotinmoim-interim-slides-20261202/#${interimSection}`
     : `../reports/spotinmoim-demo-20261125/#${reportSection}`;
@@ -80,7 +82,7 @@ function Rehearsal() {
       )}
     </nav>
     <main className="content web-rehearsal__content" ref={content}>
-      <h1>{screens[scene].title}</h1>
+      <h1>{reportSettlement ? '8인 행사 정산' : screens[scene].title}</h1>
       {businessStarted && <div className="business-rehearsal" hidden={!businessScene}>
         <div hidden={scene !== 'company-event'}>
           <Suspense fallback={<p role="status">시연 화면을 불러오는 중…</p>}>

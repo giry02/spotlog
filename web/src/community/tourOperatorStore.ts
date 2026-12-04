@@ -109,7 +109,7 @@ export function readTourOperatorState(storage: Pick<Storage, 'getItem'> | null):
   catch { return emptyState(); }
 }
 
-function writeTourOperatorState<T>(
+export function writeTourOperatorState<T>(
   storage: TourStorage,
   change: (state: TourOperatorState) => { next: TourOperatorState; result: T },
 ): Promise<T> {

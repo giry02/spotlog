@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import ReceiptAttachmentField from '../src/ReceiptAttachmentField';
+import { readReceiptAttachment } from '../src/receiptImage';
 import type { SettlementReceipt } from '../src/settlementModel';
 import { businessVenueExamples, businessVenueIssues, estimateBusinessVenue } from './businessVenueExamples';
 import { CompanyEventDigest, CompanyVenueChooser, type CompanyVenueChoice } from './CompanyEventPlanning';
@@ -42,6 +43,9 @@ const exampleExpenses: readonly Expense[] = [
   { id: 'sample-transport', title: '이동 교통비', amount: 64_000 },
   { id: 'sample-dinner', title: '단체 식사비', amount: 320_000 },
 ];
+const exampleReceiptExpense: Expense = { id: 'sample-receipt', title: '주차 및 간식비', amount: 60_000 };
+const sampleDeposit = 400_000;
+
 const numberFormat = new Intl.NumberFormat('ko-KR');
 const won = (amount: number) => `${numberFormat.format(amount)}원`;
 const dateFormat = new Intl.DateTimeFormat('sv-SE', {
@@ -72,6 +76,13 @@ function sampleExpenseRows(meal?: { name: string; amount: number }): Expense[] {
   return [exampleExpenses[0], {
     ...exampleExpenses[1], title: `${meal.name} 식사비`, amount: meal.amount,
   }];
+}
+
+function mealExpenseForPlan(plan?: Plan) {
+  if (!plan) return undefined;
+  if (plan.venue) return { name: plan.venue.name, amount: plan.venue.total };
+  const place = businessVenueExamples.find(item => item.id === plan.place?.venueId);
+  return place && { name: place.name, amount: estimateBusinessVenue(place, plan.conditions.attendees) };
 }
 
 function toMinutes(time: string) {
@@ -165,16 +176,23 @@ interface CompanyEventDemoProps {
 }
 
 export default function CompanyEventDemo({ venue, onRequestQuote }: CompanyEventDemoProps) {
-  const [reportDemo] = useState(() => new URLSearchParams(window.location.search).get('demo') === 'report');
+  const [reportView] = useState(() => new URLSearchParams(window.location.search));
+  const reportDemo = reportView.get('demo') === 'report';
+  const settlementDemo = reportDemo && reportView.get('view') === 'settlement';
   const [conditions, setConditions] = useState(exampleConditions);
   const [search, setSearch] = useState(() => venueSearch(conditions));
   const [placeChoice, setPlaceChoice] = useState<CompanyVenueChoice>();
   const [plan, setPlan] = useState<Plan | undefined>(() => reportDemo ? exampleConfirmedPlan(conditions) : undefined);
   const [editing, setEditing] = useState(!reportDemo);
   const [guest, setGuest] = useState(false);
-  const [expenses, setExpenses] = useState<Expense[]>(() =>
-    plan?.venue ? sampleExpenseRows({ name: plan.venue.name, amount: plan.venue.total }) : []);
+  const [expenses, setExpenses] = useState<Expense[]>(() => {
+    if (!reportDemo) return [];
+    const rows = sampleExpenseRows(mealExpenseForPlan(plan));
+    return settlementDemo ? [...rows, exampleReceiptExpense] : rows;
+  });
   const [receipt, setReceipt] = useState<SettlementReceipt>();
+  const [editingExpenseId, setEditingExpenseId] = useState<string>();
+  const [expenseTitle, setExpenseTitle] = useState('');
   const [expenseAmount, setExpenseAmount] = useState('');
   const [reportOpen, setReportOpen] = useState(false);
   const [error, setError] = useState('');
@@ -183,15 +201,15 @@ export default function CompanyEventDemo({ venue, onRequestQuote }: CompanyEvent
   const conditionForm = useRef<HTMLFormElement>(null);
   const draftTitle = useRef<HTMLHeadingElement>(null);
   const guestTitle = useRef<HTMLHeadingElement>(null);
+  const settlementTitle = useRef<HTMLHeadingElement>(null);
+  const receiptDetails = useRef<HTMLDetailsElement>(null);
   const reportTitle = useRef<HTMLHeadingElement>(null);
   const budget = plan ? plan.conditions.attendees * plan.conditions.unitBudget : 0;
   const spent = expenses.reduce((total, expense) => total + expense.amount, 0);
   const balance = budget - spent;
-  const placeExample = businessVenueExamples.find(item => item.id === plan?.place?.venueId);
-  const mealExpense = plan?.venue ? { name: plan.venue.name, amount: plan.venue.total }
-    : plan && placeExample ? { name: placeExample.name, amount: estimateBusinessVenue(placeExample, plan.conditions.attendees) }
-      : undefined;
-  const sampleExpenses = sampleExpenseRows(mealExpense);
+  const sampleExpenses = sampleExpenseRows(mealExpenseForPlan(plan));
+  const sampleReceipt = expenses.find(expense => expense.id === exampleReceiptExpense.id);
+  const depositBalance = sampleDeposit - spent;
   const { stops: schedule, dinnerTime } = plan ? itinerary(plan) : { stops: [], dinnerTime: '' };
   const newVenue = venue && !sameVenue(venue, plan?.venue) ? venue : undefined;
   const venueIssues = newVenue && plan ? quoteIssues(newVenue, plan.conditions) : [];
@@ -199,6 +217,37 @@ export default function CompanyEventDemo({ venue, onRequestQuote }: CompanyEvent
   useEffect(() => {
     if (!editing && plan && !plan.confirmed) draftTitle.current?.focus();
   }, [editing, plan]);
+
+  useEffect(() => {
+    if (settlementDemo && window.location.hash === '#company-event') {
+      settlementTitle.current?.parentElement?.scrollIntoView({ block: 'start' });
+      settlementTitle.current?.focus({ preventScroll: true });
+    }
+  }, [settlementDemo]);
+
+  useEffect(() => {
+    if (!settlementDemo) return;
+    const controller = new AbortController();
+
+    async function attachExampleReceipt() {
+      try {
+        const response = await fetch(import.meta.env.BASE_URL + 'demo/settlement-receipt-busan.png', { signal: controller.signal });
+        if (!response.ok) throw new Error('시연 영수증 파일을 찾을 수 없어요.');
+        const image = new File([await response.blob()], '부산 행사 시연 영수증.png', { type: 'image/png' });
+        const attachment = await readReceiptAttachment(image);
+        if (!controller.signal.aborted) {
+          setExpenses(current => current.map(expense => expense.id === exampleReceiptExpense.id
+            ? { ...expense, receipt: attachment }
+            : expense));
+        }
+      } catch {
+        if (!controller.signal.aborted) setNotice('시연 영수증을 불러오지 못했어요.');
+      }
+    }
+
+    void attachExampleReceipt();
+    return () => controller.abort();
+  }, [settlementDemo]);
 
   useEffect(() => { if (guest) guestTitle.current?.focus(); }, [guest]);
   useEffect(() => { if (reportOpen) reportTitle.current?.focus(); }, [reportOpen]);
@@ -218,7 +267,7 @@ export default function CompanyEventDemo({ venue, onRequestQuote }: CompanyEvent
     const selected = plan ? plan.venue : venue;
     setConditions(next);
     const compatibleQuote = selected && !quoteIssues(selected, next).length && (!place || place.name === selected.name) ? selected : undefined;
-    setPlan({ conditions: next, venue: compatibleQuote, place, confirmed: false });
+    updatePlan({ conditions: next, venue: compatibleQuote, place, confirmed: false });
     setEditing(false);
     setGuest(false);
     setReportOpen(false);
@@ -255,24 +304,50 @@ export default function CompanyEventDemo({ venue, onRequestQuote }: CompanyEvent
 
   function applyVenue() {
     if (!newVenue || !plan || venueIssues.length) return;
-    setPlan({ ...plan, venue: newVenue, place: plan.place?.name === newVenue.name ? plan.place : undefined, confirmed: false });
+    updatePlan({ ...plan, venue: newVenue, place: plan.place?.name === newVenue.name ? plan.place : undefined, confirmed: false });
     setGuest(false);
     setReportOpen(false);
     setNotice(`${newVenue.name}을 일정 초안에 반영했어요.`);
   }
 
+  function updatePlan(next: Plan) {
+    setPlan(next);
+    const meal = mealExpenseForPlan(next);
+    if (!meal && !mealExpenseForPlan(plan)) return;
+    const [, sampleDinner] = sampleExpenseRows(meal);
+    setExpenses(current => current.map(expense => expense.id === sampleDinner.id ? sampleDinner : expense));
+  }
+
+  function clearExpenseEditor() {
+    setEditingExpenseId(undefined);
+    setExpenseTitle('');
+    setExpenseAmount('');
+    setReceipt(undefined);
+  }
+
+  function readSampleReceipt(expense: Expense) {
+    setEditingExpenseId(expense.id);
+    setExpenseTitle(expense.title);
+    setExpenseAmount(String(expense.amount));
+    setReceipt(expense.receipt);
+    const details = receiptDetails.current;
+    if (details) {
+      details.open = true;
+      details.querySelector('summary')?.focus();
+    }
+  }
+
   function addExpense(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const title = String(new FormData(form).get('expense')).trim();
+    const title = expenseTitle.trim();
     if (!title) return;
-    const expense = { id: `expense-${++expenseId.current}`, title, amount: Number(expenseAmount), receipt };
-    setExpenses(current => [...current, expense]);
-    form.reset();
-    setReceipt(undefined);
-    setExpenseAmount('');
+    const expense = { id: editingExpenseId ?? `expense-${++expenseId.current}`, title, amount: Number(expenseAmount), receipt };
+    setExpenses(current => editingExpenseId
+      ? current.map(item => item.id === editingExpenseId ? expense : item)
+      : [...current, expense]);
+    clearExpenseEditor();
     setReportOpen(false);
-    setNotice(`${title} ${won(expense.amount)}을 등록했어요.`);
+    setNotice(`${title} ${won(expense.amount)}을 ${editingExpenseId ? '수정했어요.' : '등록했어요.'}`);
   }
 
   async function copyGuestPlan() {
@@ -353,30 +428,43 @@ export default function CompanyEventDemo({ venue, onRequestQuote }: CompanyEvent
         <button className="business-rehearsal__button business-rehearsal__button--secondary" type="button" onClick={() => void copyGuestPlan()}>안내 문구 복사</button>
       </section>}
       {plan.confirmed && <section className="business-rehearsal__card" aria-label="행사 비용 정산">
-        <h2>행사 비용 정산</h2>
+        <h2 ref={settlementTitle} tabIndex={-1}>행사 비용 정산</h2>
+        {settlementDemo && <p className="business-rehearsal__meta">{plan.conditions.title} · {plan.conditions.attendees}명</p>}
         <dl className="company-event-demo__totals">
           <div><dt>총예산</dt><dd>{won(budget)}</dd></div>
           <div><dt>지출 합계</dt><dd>{won(spent)}</dd></div>
           <div><dt>{balanceLabel(balance)}</dt><dd>{won(Math.abs(balance))}</dd></div>
         </dl>
+        {settlementDemo && <dl className="company-event-demo__totals">
+          <div><dt>예치금</dt><dd>{won(sampleDeposit)}</dd></div>
+          <div><dt>1인 분담</dt><dd>{won(Math.round(spent / plan.conditions.attendees))}</dd></div>
+          <div><dt>{depositBalance < 0 ? '추가 정산액' : '돌려줄 예치금'}</dt><dd>{won(Math.abs(depositBalance))}</dd></div>
+        </dl>}
         {expenses.length > 0 && <ul className="company-event-demo__expense-list" aria-label="등록 지출">
           {expenses.map(expense => <li key={expense.id}>
             <span>{expense.title}{expense.receipt && <small>영수증 첨부</small>}</span>
             <strong>{won(expense.amount)}</strong>
-            <button type="button" aria-label={`${expense.title} 삭제`} className="company-event-demo__remove" onClick={() => { setExpenses(current => current.filter(item => item.id !== expense.id)); setReportOpen(false); setNotice(`${expense.title}을 삭제했어요.`); }}>삭제</button>
+            <button type="button" aria-label={`${expense.title} 삭제`} className="company-event-demo__remove" onClick={() => {
+              setExpenses(current => current.filter(item => item.id !== expense.id));
+              if (editingExpenseId === expense.id) clearExpenseEditor();
+              setReportOpen(false);
+              setNotice(`${expense.title}을 삭제했어요.`);
+            }}>삭제</button>
           </li>)}
         </ul>}
         <form className="company-event-demo__form" onSubmit={addExpense}>
           <div className="business-rehearsal__fields">
-            <label>지출 항목<input name="expense" required maxLength={80} pattern=".*\S.*" placeholder="예. 저녁 식사비"/></label>
+            <label>지출 항목<input name="expense" required maxLength={80} pattern=".*\S.*" placeholder="예. 저녁 식사비" value={expenseTitle} onChange={event => setExpenseTitle(event.target.value)}/></label>
             <label>지출 금액<input type="number" required min={1} max={100_000_000} step={1} inputMode="numeric" value={expenseAmount} onChange={event => setExpenseAmount(event.target.value)}/></label>
           </div>
-          <details>
+          <details ref={receiptDetails}>
             <summary>영수증 사진 첨부·금액 읽기</summary>
             <ReceiptAttachmentField value={receipt} onChange={setReceipt} demoReceipt onRecognizedTotal={amount => setExpenseAmount(String(amount))}/>
           </details>
           <div className="business-rehearsal__actions">
-            <button type="submit" className="business-rehearsal__button">지출 등록</button>
+            <button type="submit" className="business-rehearsal__button">{editingExpenseId ? '수정 저장' : '지출 등록'}</button>
+            {editingExpenseId ? <button type="button" className="business-rehearsal__button business-rehearsal__button--secondary" onClick={clearExpenseEditor}>수정 취소</button>
+              : sampleReceipt?.receipt && <button type="button" className="business-rehearsal__button business-rehearsal__button--secondary" onClick={() => readSampleReceipt(sampleReceipt)}>시연 영수증 다시 읽기</button>}
             <button type="button" className="business-rehearsal__button business-rehearsal__button--secondary" disabled={sampleExpenses.every(sample => expenses.some(expense => expense.id === sample.id))} onClick={() => {
               setExpenses(current => [...current, ...sampleExpenses.filter(sample => !current.some(expense => expense.id === sample.id))]);
               setReportOpen(false);
