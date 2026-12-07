@@ -30,7 +30,12 @@ function fixture({populated=false,save=true,planStage='DRAFT',initialDay,remembe
   if (rememberedDay) journey=tripProgress.rememberTravelPosition(journey, journey.days[rememberedDay-1].dayId);
   if (traveling) journey={...tripProgress.rememberTravelPosition(journey, journey.days[0].dayId),status:'TRAVELING'};
   const dependencies={
-    react:{useState(initial){const index=cursor++;if(!(index in states))states[index]=typeof initial==='function'?initial():initial;return [states[index],value=>{states[index]=typeof value==='function'?value(states[index]):value;}];},useEffect(){}},
+    react:{
+      useState(initial){const index=cursor++;if(!(index in states))states[index]=typeof initial==='function'?initial():initial;return [states[index],value=>{states[index]=typeof value==='function'?value(states[index]):value;}];},
+      useEffect(){},
+      lazy: () => 'CustomerSettlement',
+      Suspense: 'Suspense',
+    },
     'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'Fragment'},
     'lucide-react':new Proxy({}, {get:(_,name)=>String(name)}),
     './frontendCopy':{useUiCopy:()=>value=>value}, './locale':{useLocale:()=>({locale,t:value=>value})},
@@ -131,7 +136,6 @@ test('a trip with places retains completion, route and existing place editing co
   assert.ok(app.find(node=>node.props?.['aria-label']==='선택한 카페 · 장소 수정'));
 });
 
-test('one nearby stop can be added and undone in a finished itinerary without opening candidate review', () => {
 test('a completed itinerary has directions to the specific stop from its row and its details',()=>{
   const app=fixture({populated:true,planStage:'READY',locale:'en'});app.render();
   const directions=()=>app.all(node=>node.type==='GoogleDirectionsButton');
@@ -158,6 +162,7 @@ test('next-stop directions remember progress on launch and block launch when sav
   }
 });
 
+test('one nearby stop can be added and undone in a finished itinerary without opening candidate review', () => {
   const app = fixture({ populated: true, planStage: 'READY' });
   app.render();
   const nearbyAction = app.find(node => node.type === 'button' && node.props['aria-label'] === 'nearby');

@@ -7,6 +7,7 @@ import { createDemoTravelTours, type TravelTour, type TravelTourBooking, type Tr
 import { isUpcomingTourSession, readTourOperatorState, recordTourReservation, remainingTourSeats, selectPublishedTravelTours,
   TOUR_OPERATOR_CHANGE_EVENT, type TourOperatorState, type TourReservation } from './tourOperatorStore';
 import { isTourReportDemo, tourWorkspaceStorage, tourWorkspaceStorageKey } from './tourReportDemo';
+import { travelTourStopId } from './travelTourPlacement';
 import './travel-tours.css';
 
 export interface TravelToursActions {
@@ -77,9 +78,11 @@ function TourBookingSheet({ tour, tourTrips, state, onAddTourBooking, onClose }:
   const existing = session && previousReservation(session.id);
   const seats = session ? availableSeats(session, state) : 0;
   const bookingDate = receipt?.date ?? session?.date;
+  const stopId = session ? travelTourStopId(tour.id, session.id) : '';
   const compatible = tourTrips.flatMap(journey => {
     const day = journey.days.find(item => item.date === bookingDate);
-    return journey.isMine && journey.visibility === 'PRIVATE' && !journey.trash && day ? [{ id: journey.id, title: journey.title, day: day.day }] : [];
+    if (!journey.isMine || journey.visibility !== 'PRIVATE' || journey.trash || !day) return [];
+    return [{ id: journey.id, title: journey.title, day: day.day, containsTour: day.places.some(place => place.id === stopId) }];
   });
   const target = compatible.find(journey => journey.id === targetId);
 
@@ -99,7 +102,7 @@ function TourBookingSheet({ tour, tourTrips, state, onAddTourBooking, onClose }:
     setSaving(true);
     try {
       const saved = await recordTourReservation({ tourId: tour.id, sessionId, partySize: existing?.partySize ?? partySize }, createDemoTravelTours(), tourWorkspaceStorage());
-      setTargetId(compatible[0]?.id ?? '');
+      setTargetId(compatible.find(journey => journey.containsTour)?.id ?? compatible[0]?.id ?? '');
       setReceipt(saved);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '시연 예약을 저장하지 못했어요. 다시 시도해 주세요.');
@@ -199,9 +202,12 @@ export function TravelTourDiscovery({ region, query, onMore, tourTrips = [], onA
     const onStorage = (event: StorageEvent) => { if (event.key === tourWorkspaceStorageKey() || event.key === null) refresh(); };
     window.addEventListener('storage', onStorage);
     window.addEventListener(TOUR_OPERATOR_CHANGE_EVENT, refresh);
+    window.addEventListener('focus', refresh);
+    refresh();
     return () => {
       window.removeEventListener('storage', onStorage);
       window.removeEventListener(TOUR_OPERATOR_CHANGE_EVENT, refresh);
+      window.removeEventListener('focus', refresh);
     };
   }, []);
   const search = normalize(query);

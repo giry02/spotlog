@@ -92,6 +92,44 @@ test('report family time is structured and only the untouched legacy appointment
   assert.equal(hydrateReportGroupSample(priorReport, viewer), priorReport);
 });
 
+test('an expired report family itinerary rolls forward and keeps existing preparation and evidence', () => {
+  const viewer = TOGETHER_REVIEW_MEMBER_ID;
+  const cafe = { ...place, id: 'catalog-busan-momos-domoheon', name: '모모스커피 도모헌점', kind: 'CAFE', bookingFixed: false };
+  const state = createReportGroupSeed(viewer, '검수', [place, cafe]);
+  const findActivity = current => current.activities.find(activity => activity.id === 'family-next');
+  const appointment = findActivity(state);
+  const oldDays = ['2026-12-10', '2026-12-11', '2026-12-12'];
+  Object.assign(appointment, { date: oldDays[0], endDate: oldDays[2] });
+  appointment.journey.days.forEach((day, index) => { day.date = oldDays[index]; });
+  const reservationTask = state.tasks.find(task => task.id === 'family-task-reservation');
+  reservationTask.dueDate = '2026-12-09';
+  const savedTask = { ...reservationTask, id: 'report-user-task', title: '직접 작성한 준비', dueDate: '2026-12-08' };
+  state.tasks.push(savedTask);
+
+  assert.equal(hydrateReportGroupSample(state, viewer, new Date('2026-12-12T14:00:00Z')), state);
+  const revisit = new Date('2026-12-17T02:00:00Z');
+  const result = hydrateReportGroupSample(state, viewer, revisit);
+  const next = findActivity(result);
+  assert.equal(next.date, '2026-12-20');
+  assert.equal(next.endDate, '2026-12-22');
+  assert.equal(next.startTime, '10:30');
+  assert.equal(next.meetingPoint, '부산역 2번 출구');
+  assert.deepEqual(next.journey.days.map(day => day.date), ['2026-12-20', '2026-12-21', '2026-12-22']);
+  assert.deepEqual(next.journey.days.map(day => day.places), appointment.journey.days.map(day => day.places));
+  assert.equal(result.messages, state.messages);
+  assert.equal(result.tasks.find(task => task.id === reservationTask.id).dueDate, '2026-12-19');
+  assert.equal(result.tasks.find(task => task.id === savedTask.id), savedTask);
+  assert.equal(hydrateReportGroupSample(result, viewer, revisit), result);
+  assert.equal(findActivity(hydrateReportGroupSample(result, viewer, new Date('2027-01-18T02:00:00Z'))).date, '2027-01-21');
+  assert.equal(isTogetherState(result), true);
+
+  for (const edit of [{ revision: 3 }, { status: 'CANCELLED' }, { meetingPoint: '직접 고친 장소' }, { startTime: '11:00' }, { date: '2026-12-13' }]) {
+    const changed = structuredClone(state);
+    Object.assign(findActivity(changed), edit);
+    assert.equal(hydrateReportGroupSample(changed, viewer, revisit), changed);
+  }
+});
+
 test('existing review data gains fictional conversations and photo posts once without overwriting saved records', () => {
   const reviewId = TOGETHER_REVIEW_MEMBER_ID;
   const original = createSeedState(reviewId, '검수', [place]);

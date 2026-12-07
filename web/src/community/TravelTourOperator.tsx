@@ -171,6 +171,7 @@ export default function TravelTourOperator({ places, onTravel }: {
     window.addEventListener('storage', onStorage);
     window.addEventListener(TOUR_OPERATOR_CHANGE_EVENT, refresh);
     if (reportDemo) window.addEventListener('focus', refresh);
+    refresh();
     return () => {
       window.removeEventListener('storage', onStorage);
       window.removeEventListener(TOUR_OPERATOR_CHANGE_EVENT, refresh);

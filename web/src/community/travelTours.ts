@@ -4,6 +4,7 @@ import huinnyeoul from '../../../assets/spotlog/busan-business/public-busan-huin
 import hyeopjae from '../../../assets/spotlog/jeju-hyeopjae-tidepool.webp';
 import seoulForest from '../../../assets/spotlog/seoul-forest-evening.webp';
 import { koreaDay, shiftDay } from '../together/discovery.ts';
+import { isUpcomingTourSession } from './tourOperatorStore.ts';
 
 export interface TravelTourSession {
   id: string;
@@ -133,9 +134,10 @@ export function createDemoTravelTours(now = new Date()): readonly TravelTour[] {
   const today = koreaDay(now);
   return tourDefinitions.map(({ schedule, ...tour }) => {
     const sessions: TravelTourSession[] = [];
-    for (let offset = 1; offset <= 14 && sessions.length < 3; offset += 1) {
+    for (let offset = 0; offset <= 14 && sessions.length < 3; offset += 1) {
       const date = shiftDay(today, offset);
-      if (!schedule.weekdays.includes(new Date(`${date}T12:00:00Z`).getUTCDay())) continue;
+      if (!schedule.weekdays.includes(new Date(`${date}T12:00:00Z`).getUTCDay())
+        || !isUpcomingTourSession({ date, time: schedule.time }, now)) continue;
       sessions.push({
         id: `${tour.id}-${date}-${schedule.time.replace(':', '')}`,
         date,

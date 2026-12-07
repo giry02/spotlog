@@ -8,6 +8,8 @@ import { addReviewDemoMessages } from './reviewDemoMessages.ts';
 import { addFamilyBoardReviewPhotos, addFamilyBoardReviewReplies, addReviewDemoPosts } from './reviewDemoPosts.ts';
 import { readAlbumMedia } from './albumComments.ts';
 import { MOA_CHAT_EXAMPLE_MESSAGES } from './chatSummaryExample.ts';
+import { getReportEnterpriseDate } from '../enterprise/reportEnterpriseDate.ts';
+import { customerStorage, reportSampleMode } from '../reportSample.ts';
 
 export const TOGETHER_REVIEW_MEMBER_ID = 'spotlog-local-review-member';
 export const REPORT_COMPANY_APPOINTMENT_ID = 'report-company-appointment';
@@ -88,13 +90,14 @@ export function createReportGroupSeed(viewerId: string, name: string, places: Pl
   return hydrateReportGroupSample(state, viewerId);
 }
 
-export function hydrateReportGroupSample(state: TogetherState, viewerId: string): TogetherState {
-  const withEnterprise = hydrateReportEnterpriseAppointment(state, viewerId);
+export function hydrateReportGroupSample(state: TogetherState, viewerId: string, now = new Date()): TogetherState {
+  const withEnterprise = hydrateReportEnterpriseAppointment(state, viewerId, now);
   if (viewerId !== TOGETHER_REVIEW_MEMBER_ID || !withEnterprise.groups.some(group =>
     group.id === 'family-busan' && group.visibility === 'PRIVATE' && group.ownerId === viewerId)) return withEnterprise;
   const target = withEnterprise.activities.find(activity => activity.id === 'family-next' && activity.groupId === 'family-busan'
     && activity.leadId === viewerId && activity.status === 'PLANNED'
-    && activity.startTime === undefined && activity.meetingPoint === legacyFamilyReportMeetingPoint);
+    && ((activity.startTime === undefined && activity.meetingPoint === legacyFamilyReportMeetingPoint)
+      || (activity.startTime === familyReportMeetingTime && activity.meetingPoint === familyReportMeetingPlace)));
   if (!target) return withEnterprise;
   // Adding the original rainy-day cafe to the seed advanced the activity revision once.
   const sampleCafeId = 'catalog-busan-momos-domoheon';
@@ -103,26 +106,57 @@ export function hydrateReportGroupSample(state: TogetherState, viewerId: string)
       message.id === 'place-proposal:review-demo-trip-rain-place' && message.roomId === roomIdForActivity(target.id)
       && message.authorId === 'example-sibling' && message.placeProposal?.publicPlaceId === sampleCafeId);
   if (target.revision !== 1 && !onlySeededProposal) return withEnterprise;
+  const needsStructuredTime = target.startTime === undefined;
+  const day = koreaDay(now);
+  const journey = target.journey;
+  // Keep the example usable after its last DAY without shifting any customer-edited schedule or reservation.
+  const expiredSeed = target.endDate < day && /^\d{4}-\d{2}-\d{2}$/.test(target.date)
+    && Number.isFinite(Date.parse(`${target.date}T00:00:00+09:00`))
+    && !target.arrivedIds.length && journey?.id === 'family-shared-trip' && !journey.startDate
+    && journey.days.length === 3 && target.endDate === shiftDay(target.date, 2)
+    && journey.days.every((item, index) => item.dayId === `family-day-${index + 1}`
+      && item.date === shiftDay(target.date, index) && item.places.every(place => !place.bookingFixed));
+  if (!needsStructuredTime && !expiredSeed) return withEnterprise;
+
+  const shiftedDate = expiredSeed ? shiftDay(day, 3) : target.date;
+  const corrected = { ...target, meetingPoint: familyReportMeetingPlace, startTime: familyReportMeetingTime };
+  if (expiredSeed && journey) {
+    corrected.date = shiftedDate;
+    corrected.endDate = shiftDay(shiftedDate, 2);
+    corrected.journey = { ...journey, days: journey.days.map((item, index) => ({ ...item, date: shiftDay(shiftedDate, index) })) };
+  }
   return {
     ...withEnterprise,
-    activities: withEnterprise.activities.map(activity => activity === target
-      ? { ...activity, meetingPoint: familyReportMeetingPlace, startTime: familyReportMeetingTime }
-      : activity),
+    activities: withEnterprise.activities.map(activity => activity === target ? corrected : activity),
+    tasks: expiredSeed ? withEnterprise.tasks.map(task => task.id === 'family-task-reservation'
+      && task.groupId === target.groupId && task.activityId === target.id && !task.completed
+      && task.dueDate === shiftDay(target.date, -1) ? { ...task, dueDate: shiftDay(shiftedDate, -1) } : task) : withEnterprise.tasks,
   };
 }
 
 /** A private fictional appointment in the same room and search schema as customer appointments. */
 function hydrateReportEnterpriseAppointment(state: TogetherState, viewerId: string, now = new Date()): TogetherState {
-  if (viewerId !== TOGETHER_REVIEW_MEMBER_ID || !state.members.some(member => member.id === viewerId)
-    || state.groups.some(group => group.id === reportCompanyGroupId)
-    || state.activities.some(activity => activity.id === REPORT_COMPANY_APPOINTMENT_ID)) return state;
-  const next = structuredClone(state);
-  const room = roomIdForActivity(REPORT_COMPANY_APPOINTMENT_ID);
-  const date = shiftDay(koreaDay(now), 7);
-  const staff = ['민서', '서준', '지은', '도현', '유나', '하준', '채영'].map((name, index) => ({ id: `report-company-member-${index + 1}`, name }));
-  const members = [viewerId, ...staff.map(person => person.id)];
+  if (viewerId !== TOGETHER_REVIEW_MEMBER_ID || !state.members.some(member => member.id === viewerId)) return state;
+  const group = state.groups.find(group => group.id === reportCompanyGroupId);
+  const appointment = state.activities.find(activity => activity.id === REPORT_COMPANY_APPOINTMENT_ID);
   const title = '부산 고객 방문';
   const meetingPoint = '해운대역 3번 출구';
+  const storage = reportSampleMode ? customerStorage() : undefined;
+  if (group || appointment) {
+    if (!group || group.ownerId !== viewerId || group.sourceKind !== 'EXAMPLE' || group.visibility !== 'PRIVATE'
+      || !appointment || appointment.groupId !== group.id || appointment.leadId !== viewerId
+      || appointment.revision !== 1 || appointment.status !== 'PLANNED' || appointment.arrivedIds.length
+      || appointment.title !== title || appointment.startTime !== '15:00' || appointment.endTime !== '20:00'
+      || appointment.meetingPoint !== meetingPoint || appointment.date !== appointment.endDate) return state;
+    const date = getReportEnterpriseDate(now, storage, appointment.date);
+    return date === appointment.date ? state : { ...state,
+      activities: state.activities.map(activity => activity === appointment ? { ...activity, date, endDate: date } : activity) };
+  }
+  const next = structuredClone(state);
+  const room = roomIdForActivity(REPORT_COMPANY_APPOINTMENT_ID);
+  const date = getReportEnterpriseDate(now, storage);
+  const staff = ['민서', '서준', '지은', '도현', '유나', '하준', '채영'].map((name, index) => ({ id: `report-company-member-${index + 1}`, name }));
+  const members = [viewerId, ...staff.map(person => person.id)];
   next.members.push(...staff);
   next.groups.push({
     id: reportCompanyGroupId, name: title, kind: 'FRIENDS', region: '부산', introduction: '고객 방문을 준비하는 예시 약속이에요.',

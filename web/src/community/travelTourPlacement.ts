@@ -3,6 +3,10 @@ import { applyTripPlacement, type TripPlacementResult } from '../tripPlacement.t
 import { isPersonalPlan } from '../tripPlan.ts';
 import type { TravelTour, TravelTourSession } from './travelTours';
 
+export function travelTourStopId(tourId: string, sessionId: string): string {
+  return `demo-tour-${tourId}-${sessionId}`;
+}
+
 export function placeTravelTourBooking(
   journeys: Journey[],
   booking: { tour: TravelTour; session: TravelTourSession; partySize: number },
@@ -11,7 +15,7 @@ export function placeTravelTourBooking(
 ): TripPlacementResult {
   const { tour, session, partySize } = booking;
   const privatePlans = journeys.filter(journey => isPersonalPlan(journey) && journey.visibility === 'PRIVATE' && !journey.trash);
-  const stopId = `demo-tour-${tour.id}-${session.id}`;
+  const stopId = travelTourStopId(tour.id, session.id);
   for (const plan of privatePlans) {
     const bookedDay = plan.days.find(day => day.places.some(place => place.id === stopId));
     if (!bookedDay) continue;

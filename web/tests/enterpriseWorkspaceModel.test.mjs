@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { eventConditions } from '../src/enterprise/companyEventPlan.ts';
 import { applyEnterprisePlan, readEnterpriseWorkspace, saveEnterpriseWorkspace } from '../src/enterprise/enterpriseWorkspaceModel.ts';
+import { getReportEnterpriseDate, REPORT_ENTERPRISE_RECORD_KEY } from '../src/enterprise/reportEnterpriseDate.ts';
 import { calculateSettlement, saveSettlementExpense } from '../src/settlementModel.ts';
 
 function openWorkspace(sample) {
@@ -43,4 +44,23 @@ test('real quotes change the enterprise forecast without changing the expense le
   assert.equal(next.plan.venue.total, 650_000);
   assert.equal(next.ledger.budget, 560_000);
   assert.equal(calculateSettlement(next.ledger).spent, 0);
+});
+
+
+test('report event and appointment share one seed date across cold revisits', () => {
+  const { storage } = openWorkspace(false);
+  const start = new Date('2026-12-07T23:59:00+09:00');
+  const revisit = new Date('2026-12-28T00:01:00+09:00');
+  assert.equal(getReportEnterpriseDate(start, storage), '2026-12-14');
+  assert.equal(getReportEnterpriseDate(revisit, storage, '2026-12-14'), '2026-12-14');
+  assert.equal(storage.getItem(REPORT_ENTERPRISE_RECORD_KEY), null);
+  assert.equal(getReportEnterpriseDate(revisit), '2027-01-04');
+});
+
+test('legacy report ledgers seed the linked appointment without rewriting the ledger', () => {
+  const { storage } = openWorkspace(false);
+  const legacy = JSON.stringify({ plan: { conditions: { date: '2026-12-14' } }, ledger: { deposits: [{ amount: 50_000 }] } });
+  storage.setItem(REPORT_ENTERPRISE_RECORD_KEY, legacy);
+  assert.equal(getReportEnterpriseDate(new Date('2026-12-28T12:00:00+09:00'), storage), '2026-12-14');
+  assert.equal(storage.getItem(REPORT_ENTERPRISE_RECORD_KEY), legacy);
 });

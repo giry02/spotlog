@@ -11,6 +11,7 @@ import { downloadSettlement } from './downloadSettlement';
 import EnterpriseEvent from './EnterpriseEvent';
 import EnterpriseQuotes from './EnterpriseQuotes';
 import { applyEnterprisePlan, readEnterpriseWorkspace, sampleReceiptId, saveEnterpriseWorkspace, type EnterpriseRecord } from './enterpriseWorkspaceModel';
+import { REPORT_ENTERPRISE_RECORD_KEY } from './reportEnterpriseDate';
 import './enterprise-form.css';
 
 export type EnterpriseRoute = 'company-event' | 'group-quotes' | 'company-settlement';
@@ -26,6 +27,7 @@ interface Props {
   navigate: (route: EnterpriseRoute) => void;
   onBack: () => void;
   accountId?: string;
+  reportAppointmentDate?: string;
   onSaveAppointment?: (input: AppointmentInput) => string | false;
   onOpenAppointment?: (id: string, view: 'detail' | 'chat') => void;
 }
@@ -41,14 +43,14 @@ export default function EnterpriseWorkspace(props: Props) {
     guestHandoff={!reportSampleMode && props.accountId ? guestHandoff : undefined} onGuestHandoff={setGuestHandoff}/>;
 }
 
-function Workspace({ route, navigate, onBack, accountId, onSaveAppointment, onOpenAppointment, guestHandoff, onGuestHandoff }: Props & {
+function Workspace({ route, navigate, onBack, accountId, onSaveAppointment, onOpenAppointment, reportAppointmentDate, guestHandoff, onGuestHandoff }: Props & {
   guestHandoff?: GuestHandoff;
   onGuestHandoff: (handoff?: GuestHandoff) => void;
 }) {
-  const key = 'spotlog.enterprise-event.v1:' + encodeURIComponent(reportSampleMode ? 'report' : accountId ?? 'guest');
+  const key = reportSampleMode ? REPORT_ENTERPRISE_RECORD_KEY : 'spotlog.enterprise-event.v1:' + encodeURIComponent(accountId ?? 'guest');
   const storage = (() => { try { return customerStorage(); } catch { return undefined; } })();
   const [snapshot, setSnapshot] = useState(() => {
-    const opened = readEnterpriseWorkspace(storage, key, reportSampleMode);
+    const opened = readEnterpriseWorkspace(storage, key, reportSampleMode, reportAppointmentDate);
     return guestHandoff && opened.raw === null && !opened.error ? { ...opened, record: guestHandoff.record } : opened;
   });
   const latest = useRef(snapshot);
@@ -59,8 +61,9 @@ function Workspace({ route, navigate, onBack, accountId, onSaveAppointment, onOp
   const quoteDefaults = useMemo(() => plan && quoteDefaultsForPlan(plan), [plan]);
 
   function refresh() {
-    const next = readEnterpriseWorkspace(storage, key, reportSampleMode);
-    if (latest.current.raw === next.raw && latest.current.error === next.error) return;
+    const next = readEnterpriseWorkspace(storage, key, reportSampleMode, reportAppointmentDate);
+    if (latest.current.raw === next.raw && latest.current.error === next.error
+      && latest.current.record.plan?.conditions.date === next.record.plan?.conditions.date) return;
     latest.current = next;
     setSnapshot(next);
   }
@@ -88,7 +91,7 @@ function Workspace({ route, navigate, onBack, accountId, onSaveAppointment, onOp
       window.removeEventListener('storage', sync);
       window.removeEventListener('focus', refresh);
     };
-  }, [key, storage]);
+  }, [key, storage, reportAppointmentDate]);
 
   useEffect(() => {
     if (!guestHandoff || latest.current.raw !== null || latest.current.error) return;
@@ -159,7 +162,7 @@ function Workspace({ route, navigate, onBack, accountId, onSaveAppointment, onOp
         onOpenQuotes={() => navigate('group-quotes')} onOpenSettlement={() => navigate('company-settlement')}
         onSaveAppointment={appointmentSaved || !onSaveAppointment ? undefined : saveAppointment} onOpenAppointment={onOpenAppointment}/></div>
       {route === 'group-quotes' && <EnterpriseQuotes onSelectVenue={chooseQuote} requestDefaults={quoteDefaults} reportSample={reportSampleMode}
-        savedQuote={quote ?? plan?.venue} onOpenCompany={() => navigate('company-event')}/>}
+        savedQuote={quote ?? (reportSampleMode ? undefined : plan?.venue)} onOpenCompany={() => navigate('company-event')}/>}
       {route === 'company-settlement' && (plan && totals ? <section aria-label="행사 비용 정산">
         <p className="business-rehearsal__meta">{plan.conditions.title} · {plan.conditions.attendees}명</p>
         <dl className="enterprise-workspace__totals">

@@ -2,6 +2,7 @@ import { calculateSettlement, createSettlementLedger, isSettlementLedger, reconc
   saveSettlementDeposit, saveSettlementExpense, SETTLEMENT_POT_ID, setSettlementSettings,
   type SettlementLedger, type SettlementMember } from '../settlementModel.ts';
 import { eventConditions, exampleConfirmedPlan, mealExpenseForPlan, type Plan, type VenueQuote } from './companyEventPlan.ts';
+import { getReportEnterpriseDate } from './reportEnterpriseDate.ts';
 
 export const sampleReceiptId = 'enterprise-receipt';
 const sampleMealId = 'enterprise-meal';
@@ -68,10 +69,10 @@ function roster(attendees: number, existing: readonly SettlementMember[]): Settl
   });
 }
 
-function seededRecord(sample: boolean): EnterpriseRecord {
+function seededRecord(sample: boolean, reportAppointmentDate?: string): EnterpriseRecord {
   const record: EnterpriseRecord = { version: 1, ledger: createSettlementLedger() };
   if (!sample) return record;
-  const plan = exampleConfirmedPlan(eventConditions(true));
+  const plan = exampleConfirmedPlan({ ...eventConditions(true), date: getReportEnterpriseDate(new Date(), undefined, reportAppointmentDate) });
   const { conditions, venue } = plan;
   const members = roster(conditions.attendees, []);
   let ledger = setSettlementSettings(createSettlementLedger(members), { budget: 560_000, depositTarget: 50_000 });
@@ -87,15 +88,15 @@ function seededRecord(sample: boolean): EnterpriseRecord {
   return { ...record, plan, ledger, appointmentId: 'report-company-appointment' };
 }
 
-export function readEnterpriseWorkspace(storage: Storage | undefined, key: string, sample: boolean): EnterpriseSnapshot {
+export function readEnterpriseWorkspace(storage: Storage | undefined, key: string, sample: boolean, reportAppointmentDate?: string): EnterpriseSnapshot {
   let raw: string | null = null;
   if (storage) try {
     raw = storage.getItem(key);
-    if (raw === null) return { raw, record: seededRecord(sample), error: '' };
+    if (raw === null) return { raw, record: seededRecord(sample, reportAppointmentDate), error: '' };
     const parsed: unknown = JSON.parse(raw);
     if (isRecord(parsed)) return { raw, record: parsed, error: '' };
   } catch { /* keep corrupt data intact */ }
-  return { raw, record: seededRecord(sample), error: '기기의 행사 기록을 불러오지 못했어요.' };
+  return { raw, record: seededRecord(sample, reportAppointmentDate), error: '기기의 행사 기록을 불러오지 못했어요.' };
 }
 
 export function saveEnterpriseWorkspace(storage: Storage | undefined, key: string, base: EnterpriseSnapshot, record: EnterpriseRecord): EnterpriseSnapshot {

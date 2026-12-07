@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { businessVenueExamples, businessVenueIssues, estimateBusinessVenue } from './businessVenueExamples';
-import { won, type VenueQuote } from './companyEventPlan';
+import { sameVenue, won, type VenueQuote } from './companyEventPlan';
 import './group-quote-demo.css';
 
 type Venue = VenueQuote;
@@ -44,12 +44,14 @@ export default function EnterpriseQuotes({ onSelectVenue, requestDefaults, onOpe
   });
   const [request, setRequest] = useState<QuoteRequest | null>(() => reportSample ? sample : null);
   const [selectedId, setSelectedId] = useState('');
-  const [confirmed, setConfirmed] = useState<Venue | null>(() => reportSample ? null : savedQuote ?? null);
+  const [confirmed, setConfirmed] = useState<Venue | null>(() => savedQuote ?? null);
   const [inputError, setInputError] = useState('');
   const [appliedDefaults, setAppliedDefaults] = useState(requestDefaults);
+  const [appliedQuote, setAppliedQuote] = useState(savedQuote);
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const focusNextResults = useRef(false);
   const confirmationHeading = useRef<HTMLHeadingElement>(null);
+  const focusConfirmation = useRef(false);
 
   if (appliedDefaults !== requestDefaults) {
     setAppliedDefaults(requestDefaults);
@@ -58,8 +60,13 @@ export default function EnterpriseQuotes({ onSelectVenue, requestDefaults, onOpe
       setSample(next);
       setRequest(reportSample ? next : null);
       setSelectedId('');
-      setConfirmed(reportSample ? null : savedQuote ?? null);
+      setConfirmed(savedQuote ?? null);
     }
+  }
+
+  if (savedQuote ? !sameVenue(savedQuote, appliedQuote) : Boolean(appliedQuote)) {
+    setAppliedQuote(savedQuote);
+    setConfirmed(savedQuote ?? null);
   }
 
   const quotes = request ? businessVenueExamples.map(venue => ({
@@ -75,7 +82,10 @@ export default function EnterpriseQuotes({ onSelectVenue, requestDefaults, onOpe
   }, [request]);
 
   useEffect(() => {
-    if (confirmed) confirmationHeading.current?.focus();
+    if (confirmed && focusConfirmation.current) {
+      focusConfirmation.current = false;
+      confirmationHeading.current?.focus();
+    }
   }, [confirmed]);
 
   function requestQuotes(event: FormEvent<HTMLFormElement>) {
@@ -91,7 +101,10 @@ export default function EnterpriseQuotes({ onSelectVenue, requestDefaults, onOpe
     const venue = {
       name: selected.name, total: selected.total, date: request.date, time: request.time, guests: request.guests, source: 'EXAMPLE' as const,
     };
-    if (onSelectVenue(venue) !== false) setConfirmed(venue);
+    if (onSelectVenue(venue) !== false) {
+      focusConfirmation.current = true;
+      setConfirmed(venue);
+    }
   }
 
   function saveManualQuote(event: FormEvent<HTMLFormElement>) {
@@ -108,6 +121,7 @@ export default function EnterpriseQuotes({ onSelectVenue, requestDefaults, onOpe
       date: String(fields.get('venueDate')), time: String(fields.get('venueTime')) };
     if (onSelectVenue(venue) === false) return;
     setInputError('');
+    focusConfirmation.current = true;
     setConfirmed(venue);
   }
 
