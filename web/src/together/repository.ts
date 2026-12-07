@@ -1,4 +1,4 @@
-import { createReportGroupSeed, createSeedState, hydrateReportEnterpriseAppointment, hydrateReviewDemoContent } from './seed.ts';
+import { createReportGroupSeed, createSeedState, hydrateReportGroupSample, hydrateReviewDemoContent } from './seed.ts';
 import type { Place } from '../data';
 import { customerStorage, reportDataMode, reportSampleMode, reportSampleStorageKey } from '../reportSample.ts';
 import type { TogetherState } from './model.ts';
@@ -147,7 +147,7 @@ export function createTogetherRepository(accountId: string, displayName: string,
       state = frozen(loaded);
       const catalogReady = hydrateExampleMemberAvatars(hydrateDiscoveryCatalog(loaded, places), accountId);
       const reviewReady = hydrateReviewDemoContent(catalogReady, accountId, places);
-      const hydrated = reportSampleMode ? hydrateReportEnterpriseAppointment(reviewReady, accountId) : reviewReady;
+      const hydrated = reportSampleMode ? hydrateReportGroupSample(reviewReady, accountId) : reviewReady;
       if (hydrated !== loaded) {
         try {
           if (!isTogetherState(hydrated)) throw new Error('invalid-review-content');

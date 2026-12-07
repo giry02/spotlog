@@ -12,6 +12,9 @@ import { MOA_CHAT_EXAMPLE_MESSAGES } from './chatSummaryExample.ts';
 export const TOGETHER_REVIEW_MEMBER_ID = 'spotlog-local-review-member';
 export const REPORT_COMPANY_APPOINTMENT_ID = 'report-company-appointment';
 const reportCompanyGroupId = 'report-company-room';
+const familyReportMeetingPlace = '부산역 2번 출구';
+const familyReportMeetingTime = '10:30';
+const legacyFamilyReportMeetingPoint = `${familyReportMeetingPlace} · ${familyReportMeetingTime}`;
 /** Fictional review members and conversations; group covers use synthetic activity photographs. */
 export function createSeedState(viewerId: string, name: string, places: Place[]): TogetherState {
   const state = createEmptyState(viewerId, name);
@@ -45,7 +48,7 @@ export function createSeedState(viewerId: string, name: string, places: Place[])
       { dayId: 'family-day-3', day: 3, date: day(5), title: '돌아가는 날', story: '', places: [], blocks: [] }
     ] };
   state.activities.push(
-    { id: 'family-next', groupId: 'family-busan', title: '부산 가족여행', date: day(3), endDate: day(5), meetingPoint: '부산역 2번 출구 · 10:30', description: '오래 걷지 않고 바다와 식사를 여유롭게 즐기는 여행.', status: 'PLANNED', leadId: viewerId, editorIds: ['example-sibling'], participants: { [viewerId]: 'JOINED', 'example-parent': 'JOINED', 'example-sibling': 'MAYBE' }, arrivedIds: [], journey, revision: 1 },
+    { id: 'family-next', groupId: 'family-busan', title: '부산 가족여행', date: day(3), endDate: day(5), meetingPoint: legacyFamilyReportMeetingPoint, description: '오래 걷지 않고 바다와 식사를 여유롭게 즐기는 여행.', status: 'PLANNED', leadId: viewerId, editorIds: ['example-sibling'], participants: { [viewerId]: 'JOINED', 'example-parent': 'JOINED', 'example-sibling': 'MAYBE' }, arrivedIds: [], journey, revision: 1 },
     { id: 'family-past', groupId: 'family-busan', title: '지난 주말 바다 나들이', date: day(-14), endDate: day(-14), meetingPoint: '해변 입구', description: '다녀온 일정과 사진을 모아 두었어요.', status: 'COMPLETED', leadId: viewerId, editorIds: [], participants: { [viewerId]: 'JOINED', 'example-parent': 'JOINED' }, arrivedIds: [viewerId, 'example-parent'], revision: 1 },
     { id: 'family-undated', groupId: 'family-busan', title: '다음에는 카페 나들이', date: '', endDate: '', meetingPoint: '', description: '장소 후보부터 모으는 중이에요.', status: 'PLANNED', leadId: viewerId, editorIds: [], participants: {}, arrivedIds: [], revision: 1 },
     { id: 'friends-next', groupId: 'weekend-walk', title: '토요일 커피와 책 이야기', date: day(6), endDate: day(6), meetingPoint: '장소 후보는 참가자끼리 정해요.', description: '읽고 있는 책이나 좋아하는 이야기 하나를 가져와 커피와 함께 나눠요. 각자 주문과 이용 비용을 확인해요.', status: 'PLANNED', kind: 'MEETUP', startTime: '14:00', capacity: 8, leadId: 'example-friend', editorIds: [], participants: { [viewerId]: 'MAYBE', 'example-friend': 'JOINED' }, arrivedIds: [], revision: 1 }
@@ -82,11 +85,34 @@ export function createReportGroupSeed(viewerId: string, name: string, places: Pl
   const minutesAgo = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
   state.messages.push(...MOA_CHAT_EXAMPLE_MESSAGES.map((source, index) => ({ ...source, createdAt: minutesAgo(20 - index) })));
   state.readCursors[roomIdForActivity('family-next')] = minutesAgo(21);
-  return hydrateReportEnterpriseAppointment(state, viewerId);
+  return hydrateReportGroupSample(state, viewerId);
+}
+
+export function hydrateReportGroupSample(state: TogetherState, viewerId: string): TogetherState {
+  const withEnterprise = hydrateReportEnterpriseAppointment(state, viewerId);
+  if (viewerId !== TOGETHER_REVIEW_MEMBER_ID || !withEnterprise.groups.some(group =>
+    group.id === 'family-busan' && group.visibility === 'PRIVATE' && group.ownerId === viewerId)) return withEnterprise;
+  const target = withEnterprise.activities.find(activity => activity.id === 'family-next' && activity.groupId === 'family-busan'
+    && activity.leadId === viewerId && activity.status === 'PLANNED'
+    && activity.startTime === undefined && activity.meetingPoint === legacyFamilyReportMeetingPoint);
+  if (!target) return withEnterprise;
+  // Adding the original rainy-day cafe to the seed advanced the activity revision once.
+  const sampleCafeId = 'catalog-busan-momos-domoheon';
+  const onlySeededProposal = target.revision === 2 && target.placeCandidateIds?.length === 1
+    && target.placeCandidateIds[0] === sampleCafeId && withEnterprise.messages.some(message =>
+      message.id === 'place-proposal:review-demo-trip-rain-place' && message.roomId === roomIdForActivity(target.id)
+      && message.authorId === 'example-sibling' && message.placeProposal?.publicPlaceId === sampleCafeId);
+  if (target.revision !== 1 && !onlySeededProposal) return withEnterprise;
+  return {
+    ...withEnterprise,
+    activities: withEnterprise.activities.map(activity => activity === target
+      ? { ...activity, meetingPoint: familyReportMeetingPlace, startTime: familyReportMeetingTime }
+      : activity),
+  };
 }
 
 /** A private fictional appointment in the same room and search schema as customer appointments. */
-export function hydrateReportEnterpriseAppointment(state: TogetherState, viewerId: string, now = new Date()): TogetherState {
+function hydrateReportEnterpriseAppointment(state: TogetherState, viewerId: string, now = new Date()): TogetherState {
   if (viewerId !== TOGETHER_REVIEW_MEMBER_ID || !state.members.some(member => member.id === viewerId)
     || state.groups.some(group => group.id === reportCompanyGroupId)
     || state.activities.some(activity => activity.id === REPORT_COMPANY_APPOINTMENT_ID)) return state;

@@ -6,7 +6,8 @@ import { compareDemoPlaceReviews, getDemoPlaceReview, selectDemoSponsoredPlace }
 import { formatPlaceSearchDistance, placeSearchOriginOptions } from '../placeSearchPresentation';
 import { distanceBetween } from '../tripPlan';
 import { AppMenuButton } from '../AppMenu';
-import { CardSocial } from '../CardSocial';
+import { CardSocial, useCardSocialStore } from '../CardSocial';
+import { cardKey } from '../cardSocialState';
 import { BottomSheet } from '../BottomSheet';
 import { filterHomePlaces, publicPlaceRegion, type HomeRegionReference } from '../homeDiscovery';
 import { interestKindLabels } from '../interestCollectionStore';
@@ -14,6 +15,7 @@ import { LandmarkGuideCard } from '../LandmarkGuideCard';
 import { ScreenHeader } from '../ScreenHeader';
 import { placeSearchActionLabel, planningAiAvailable } from '../planningAiAvailability';
 import PublicPlaceFacts from './PublicPlaceFacts';
+import { hasPlaceDiscussion, uniqueDirectoryPlaces, waveonDirectoryAlias } from './placeDirectoryIdentity';
 import './place-directory.css';
 
 export interface PlaceDirectorySearch { region: string; district?: string; query: string }
@@ -28,7 +30,7 @@ export interface PlaceDirectoryProps {
   onKindChange: (kind: PlaceKind | 'ALL') => void;
   onApplyFilters?: (search: PlaceDirectorySearch, kind: PlaceKind | 'ALL') => void;
   onReset: () => void;
-  onToggle: (id: string) => void;
+  onToggle: (id: string, equivalentIds?: readonly string[]) => void;
   onShare: (place: Place) => void;
   onUsePlace?: (place: Place) => void;
   onOpenAiSearch?: () => void;
@@ -39,6 +41,7 @@ const emptyReferences: ReadonlyArray<HomeRegionReference> = [];
 const placeKinds: Array<PlaceKind | 'ALL'> = ['ALL', 'LANDMARK', 'FOOD', 'CAFE', 'STAY', 'SHOP', 'LEISURE'];
 const kindName = (kind: PlaceKind | 'ALL') => kind === 'ALL' ? '전체 종류' : interestKindLabels[kind];
 const pageSize = 12;
+const placeDiscussionNamespace = 'directory:public-place';
 type DirectorySort = 'DEFAULT' | 'NAME' | 'DISTANCE' | 'RATING' | 'REVIEW_COUNT';
 const isReviewSort = (sort: DirectorySort) => sort === 'RATING' || sort === 'REVIEW_COUNT';
 
@@ -75,11 +78,20 @@ export default function PlaceDirectory({ active = true, places, references = emp
   const [originId, setOriginId] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const reportExamplePrefilled = useRef(false);
+  const discussions = useCardSocialStore();
+  const alias = useMemo(() => waveonDirectoryAlias(places), [places]);
   const selected = places.find(place => place.id === selectedId);
-  const results = useMemo(() => filterHomePlaces(places, { ...search, kind }, references), [places, references, search.region, search.district, search.query, kind]);
-  const origins = useMemo(() => sort === 'DISTANCE' ? placeSearchOriginOptions(
-    places.filter(place => !search.region || publicPlaceRegion(place, references) === search.region),
-  ) : [], [places, search.region, references, sort]);
+  const equivalentIds = (id: string) => alias?.place.id === id ? [alias.legacyId] : [];
+  const isSaved = (id: string) => savedIds.includes(id) || equivalentIds(id).some(legacyId => savedIds.includes(legacyId));
+  const toggleSaved = (id: string) => onToggle(id, equivalentIds(id));
+  const legacyDiscussionId = selected && equivalentIds(selected.id).find(id => hasPlaceDiscussion(discussions?.[cardKey(placeDiscussionNamespace, id)]));
+  const selectedHasDiscussion = selected && hasPlaceDiscussion(discussions?.[cardKey(placeDiscussionNamespace, selected.id)]);
+  const selectedDiscussionId = selectedHasDiscussion ? selected?.id : legacyDiscussionId ?? selected?.id;
+  const results = useMemo(() => uniqueDirectoryPlaces(filterHomePlaces(places, { ...search, kind }, references), alias),
+    [places, alias, references, search.region, search.district, search.query, kind]);
+  const origins = useMemo(() => sort === 'DISTANCE' ? placeSearchOriginOptions(uniqueDirectoryPlaces(
+    places.filter(place => !search.region || publicPlaceRegion(place, references) === search.region), alias,
+  )) : [], [places, alias, search.region, references, sort]);
   const origin = origins.find(place => place.id === originId);
   const featuredReview = showExamples ? results.find(place => getDemoPlaceReview(place)) : undefined;
   const sponsor = featuredReview ? selectDemoSponsoredPlace([featuredReview], results) : undefined;
@@ -138,7 +150,7 @@ export default function PlaceDirectory({ active = true, places, references = emp
       </div>}
       {showExamples && <p className="community-place-directory__example-note">예시용 평점·후기·광고를 표시합니다.</p>}
       {results.length ? <><div className="community-place-directory__list" aria-label="공개 장소 목록">{rankedResults.slice(0, visibleCount).map((place, index) => {
-        const saved = savedIds.includes(place.id);
+        const saved = isSaved(place.id);
         const review = showExamples ? getDemoPlaceReview(place) : undefined;
         return <Fragment key={place.id}>
           <article className="community-place-directory__row">
@@ -153,7 +165,7 @@ export default function PlaceDirectory({ active = true, places, references = emp
                 <span className="community-place-directory__description">{review?.oneLine || place.hook || place.description}</span>
               </span>
             </button>
-            <button type="button" className="community-place-directory__save" aria-label={`${place.name} ${saved ? '저장 해제' : '저장'}`} aria-pressed={saved} onClick={() => onToggle(place.id)}><Bookmark size={22} fill={saved ? 'currentColor' : 'none'}/></button>
+            <button type="button" className="community-place-directory__save" aria-label={`${place.name} ${saved ? '저장 해제' : '저장'}`} aria-pressed={saved} onClick={() => toggleSaved(place.id)}><Bookmark size={22} fill={saved ? 'currentColor' : 'none'}/></button>
           </article>
           {sponsor && index === Math.min(1, rankedResults.length - 1) && <div className="community-place-directory__sponsor"><DemoSponsoredPlace place={sponsor} enabled onOpen={() => setSelectedId(sponsor.id)}/></div>}
         </Fragment>;
@@ -167,9 +179,13 @@ export default function PlaceDirectory({ active = true, places, references = emp
       </section>}
     </div>
     {filtersOpen && <BottomSheet title="장소 찾기 조건" onClose={() => setFiltersOpen(false)}><div className="community-place-directory-filters"><label><span>활동 지역</span><select aria-label="장소 필터 지역" value={draftRegion} onChange={event => setDraftRegion(event.target.value)}><option value="">전체 지역</option>{regions.map(region => <option key={region} value={region}>{region}</option>)}</select></label>{search.district && draftRegion === search.region && <button type="button" onClick={() => { onSearchChange({ region: search.region, query: search.query }); setFiltersOpen(false); }}>{search.district} 동네 조건 해제<X size={16}/></button>}<fieldset><legend>장소 종류</legend><div className="community-place-directory-filters__kinds">{placeKinds.map(value => <button type="button" key={value} aria-pressed={draftKind === value} onClick={() => setDraftKind(value)}><span>{kindName(value)}</span>{draftKind === value && <Check size={16}/>}</button>)}</div></fieldset><button type="button" className="community-place-directory-filters__apply" onClick={applyFilters}>이 조건으로 보기</button></div></BottomSheet>}
-    {selected && <BottomSheet title="장소 상세" onClose={() => setSelectedId(null)}>{selectedIsSponsored && <p className="community-place-directory__example-note">광고 · 시연 예시</p>}<LandmarkGuideCard place={selected} variant="detail" facts={<PublicPlaceFacts key={selected.id} place={selected}/>} saved={savedIds.includes(selected.id)} onToggle={() => onToggle(selected.id)} onShare={() => onShare(selected)} showCredit/><section className="community-place-directory__discussion" aria-label="방문 이야기">
+    {selected && <BottomSheet title="장소 상세" onClose={() => setSelectedId(null)}>{selectedIsSponsored && <p className="community-place-directory__example-note">광고 · 시연 예시</p>}<LandmarkGuideCard place={selected} variant="detail" facts={<PublicPlaceFacts key={selected.id} place={selected}/>} saved={isSaved(selected.id)} onToggle={() => toggleSaved(selected.id)} onShare={() => onShare(selected)} showCredit/><section className="community-place-directory__discussion" aria-label="방문 이야기">
       <h3>방문 이야기</h3>
-      <CardSocial key={selected.id} journeyId="directory:public-place" blockId={selected.id} placeName={selected.name} scope="place"/>
+      <CardSocial key={selectedDiscussionId} journeyId={placeDiscussionNamespace} blockId={selectedDiscussionId ?? selected.id} placeName={selected.name} scope="place"/>
+      {selectedHasDiscussion && legacyDiscussionId && <details className="community-place-directory__legacy-discussion">
+        <summary>이전 장소 등록의 방문 이야기</summary>
+        <CardSocial key={legacyDiscussionId} journeyId={placeDiscussionNamespace} blockId={legacyDiscussionId} placeName={selected.name + ' 이전 등록'} scope="place"/>
+      </details>}
     </section>{showExamples && <DemoPlaceReviewThread key={selected.id} place={selected} enabled showExamplePhoto/>}{onUsePlace && <button type="button" className="primary wide place-use-action" onClick={() => { setSelectedId(null); onUsePlace(selected); }}><MapPin size={18}/>여행·약속에 담기</button>}</BottomSheet>}
   </div>;
 }

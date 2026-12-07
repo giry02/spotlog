@@ -483,7 +483,11 @@ const readNotificationPreferences = (): NotificationPreferences => {
 
 const readSavedIds = () => {
   try {
-    const value: unknown = JSON.parse(localRepository.getItem(storageKeys.saved) ?? '[]');
+    const stored = localRepository.getItem(storageKeys.saved);
+    if (stored === null && reportSampleMode) {
+      return ['public-busan-gamcheon', 'catalog-busan-dongbaek-sashimi', 'catalog-busan-piark', 'catalog-busan-shilla-stay'];
+    }
+    const value: unknown = JSON.parse(stored ?? '[]');
     return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
   } catch {
     return [];
@@ -1071,9 +1075,10 @@ function SpotlogApp() {
   useEffect(() => subscribePreviewNotificationResult(result => {
     showToast(result.sent ? copy("테스트 알림을 예약했어요. 잠시 후 기기에서 확인해 주세요.") : result.reason === 'permission' ? copy("기기 알림 권한이 꺼져 있어요. 설정에서 허용한 뒤 다시 시도해 주세요.") : copy("테스트 알림을 예약하지 못했어요. 잠시 후 다시 시도해 주세요."));
   }), [copy]);
-  const toggleSaved = (id: string) => {
-    const exists = savedIds.includes(id);
-    const nextIds = exists ? savedIds.filter((value) => value !== id) : [...savedIds, id];
+  const toggleSaved = (id: string, equivalentIds: readonly string[] = []) => {
+    const ids = new Set([id, ...equivalentIds]);
+    const exists = savedIds.some(value => ids.has(value));
+    const nextIds = exists ? savedIds.filter(value => !ids.has(value)) : [...savedIds, id];
     if (!setSavedIds(nextIds)) return false;
     // Retired collection data remains in backups; saved-place actions no longer rewrite it.
     showToast(exists ? copy("저장한 장소에서 뺐습니다. 여행에 담긴 방문은 유지됩니다.") : copy("장소를 저장했습니다."));
@@ -2448,7 +2453,7 @@ function Saved({ places, journeys, viewerId, draft, onDraftChange, onCreate, onR
     <div hidden={displayMode !== 'list'}>
     {places.length ? <><div className="saved-region-groups">{!visibleSavedGroups.length && <p className="saved-filter-empty">선택한 조건에 맞는 장소가 없어요.</p>}{visibleSavedGroups.map(({ region, places: regionPlaces }) => { const collapsed = collapsedRegions.includes(region); return <section className="saved-region-section" key={region}><button type="button" className="saved-region-heading" onClick={() => toggleSavedRegion(region)} aria-expanded={!collapsed}><span><strong>{region}</strong><small>{regionPlaces.length}{copy("곳")}</small></span><span>{regionPlaces.map((place) => place.name).join(' · ')}</span>{collapsed ? <ArrowDown size={17} /> : <ArrowUp size={17} />}</button>{!collapsed && <div className="saved-list">{regionPlaces.map((place) => <SavedPlaceCard key={place.id} place={place} placement={placementsByPlace.get(place.id)} selection={selectionFor(place)} onRemove={onRemove} onAdd={pick} onUse={draft.active ? undefined : onUsePlace} />)}</div>}</section>; })}</div></> : <div className="empty saved-empty"><span className="empty-icon"><Bookmark size={28} /></span><h2>{copy("내 장소를 더 담아보세요")}</h2><p>{copy("음식점·카페·숙소 등 마음에 드는 장소를 저장하면")}<br />{copy("저장한 장소로 약속을 만들거나 모임에 제안할 수 있어요.")}</p><button className="outline" onClick={onGoDiscover}><Compass size={17} />{copy("장소 둘러보기")}</button></div>}
     </div>
-    <p className="device-record-note">이 기기에 저장한 장소예요. 계정의 저장 목록과 자동으로 합쳐지지 않아요.</p>
+    <p className="device-record-note">{reportSampleMode ? '보고서 예시 보관함이에요. 변경 내용은 이 예시에 저장돼요.' : '이 기기에 저장한 장소예요. 계정의 저장 목록과 자동으로 합쳐지지 않아요.'}</p>
     </div>
     {mapPlace && <SavedLandmarkDetailSheet place={mapPlace} onClose={() => setMapPlace(null)} actions={<button type="button" className="saved-place-remove" onClick={() => { const selected = mapPlace; setMapPlace(null); onUsePlace(selected); }}><Users size={18}/>이 장소 활용</button>}/>}
   </div>;

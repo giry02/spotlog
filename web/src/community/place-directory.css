@@ -67,3 +67,6 @@
 .community-place-directory__discussion { margin-top:16px; padding:12px; border:1px solid var(--line,#deded9); border-radius:12px; background:var(--surface,#fff); }
 .community-place-directory__discussion h3 { margin:0 0 8px; font-size:16px; line-height:1.4; }
 .community-place-directory__discussion .card-social { flex-wrap:wrap; }
+
+.community-place-directory__legacy-discussion { border-top:1px solid var(--line,#deded9); margin-top:8px; }
+.community-place-directory__legacy-discussion summary { min-height:44px; padding:12px 2px; cursor:pointer; font-size:14px; }

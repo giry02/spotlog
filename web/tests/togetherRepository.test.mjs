@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTogetherRepository, togetherStorageKey, isTogetherState } from '../src/together/repository.ts';
 import { createEmptyState, createGroupFromJourney, acceptInvite, copyJourneyForGroup, roomIdForGroup, roomIdForActivity, canEditActivity, isShareableJourney, snapshotJourneyForGroup, removeGroupMember, restoreGroupMemberAccess, approveGroupApplication, rejectGroupApplication, countGroupParticipants, setGroupParticipation, isMember } from '../src/together/model.ts';
-import { createSeedState, TOGETHER_REVIEW_MEMBER_ID } from '../src/together/seed.ts';
+import { createReportGroupSeed, createSeedState, hydrateReportGroupSample, TOGETHER_REVIEW_MEMBER_ID } from '../src/together/seed.ts';
 
 function storage(initial = {}) {
   const values = new Map(Object.entries(initial));
@@ -51,6 +51,45 @@ test('only the existing local review identity receives fictional joined scenes; 
   assert.equal(accepted.groups.find(group => group.id === newGroupId).ownerId, 'example-friend');
   assert.equal(accepted.groups.length, state.groups.length + 1);
   assert.equal(isTogetherState(state), true);
+});
+
+test('report family time is structured and only the untouched legacy appointment is normalized', () => {
+  const viewer = TOGETHER_REVIEW_MEMBER_ID;
+  const ordinary = createSeedState(viewer, '검수', [place]);
+  const seeded = createReportGroupSeed(viewer, '검수', [place]);
+  const findActivity = state => state.activities.find(activity => activity.id === 'family-next');
+  const corrected = findActivity(seeded);
+  assert.equal(corrected.startTime, '10:30');
+  assert.equal(corrected.meetingPoint, '부산역 2번 출구');
+  assert.equal(findActivity(ordinary).startTime, undefined);
+  assert.equal(findActivity(ordinary).meetingPoint, '부산역 2번 출구 · 10:30');
+  assert.equal(isTogetherState(seeded), true);
+
+  const legacy = structuredClone(seeded);
+  Object.assign(findActivity(legacy), { meetingPoint: '부산역 2번 출구 · 10:30' });
+  delete findActivity(legacy).startTime;
+  const migrated = hydrateReportGroupSample(legacy, viewer);
+  assert.deepEqual(findActivity(migrated), corrected);
+  assert.deepEqual(migrated.messages, legacy.messages);
+  assert.equal(hydrateReportGroupSample(migrated, viewer), migrated);
+  assert.equal(hydrateReportGroupSample(legacy, 'account-a'), legacy);
+  for (const change of [{ revision: 2 }, { startTime: '11:30' }, { meetingPoint: '사용자가 바꾼 집결 장소' }]) {
+    const edited = structuredClone(legacy);
+    Object.assign(findActivity(edited), change);
+    assert.equal(hydrateReportGroupSample(edited, viewer), edited);
+  }
+  const cafe = { ...place, id: 'catalog-busan-momos-domoheon', name: '모모스커피 도모헌점', kind: 'CAFE', bookingFixed: false };
+  const completeReport = createReportGroupSeed(viewer, '검수', [place, cafe]);
+  const completeActivity = findActivity(completeReport);
+  assert.equal(completeActivity.revision, 2);
+  assert.equal(completeActivity.startTime, '10:30');
+  const priorReport = structuredClone(completeReport);
+  const priorActivity = findActivity(priorReport);
+  priorActivity.meetingPoint = '부산역 2번 출구 · 10:30';
+  delete priorActivity.startTime;
+  assert.deepEqual(hydrateReportGroupSample(priorReport, viewer), completeReport);
+  priorActivity.revision = 3;
+  assert.equal(hydrateReportGroupSample(priorReport, viewer), priorReport);
 });
 
 test('existing review data gains fictional conversations and photo posts once without overwriting saved records', () => {
