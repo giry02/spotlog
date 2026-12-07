@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { businessVenueExamples, businessVenueIssues, estimateBusinessVenue } from './businessVenueExamples';
+import { won, type VenueQuote } from './companyEventPlan';
 import './group-quote-demo.css';
 
-type Venue = { name: string; total: number; date: string; time: string; guests: number };
+type Venue = VenueQuote;
 
 type QuoteRequest = {
   date: string;
@@ -13,10 +14,8 @@ type QuoteRequest = {
   parking: boolean;
 };
 
-type RequestDefaults = Omit<QuoteRequest, 'parking'>;
+export type RequestDefaults = Omit<QuoteRequest, 'parking'>;
 
-const numberFormat = new Intl.NumberFormat('ko-KR');
-const won = (amount: number) => `${numberFormat.format(amount)}원`;
 const dateFormat = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
 });
@@ -32,20 +31,24 @@ function applyRequestDefaults(request: QuoteRequest, { date, time, guests, budge
   return { date, time, guests, budget, vegetarian, parking: request.parking };
 }
 
-export default function GroupQuoteDemo({ onSelectVenue, requestDefaults }: {
-  onSelectVenue: (venue: Venue) => void;
+export default function EnterpriseQuotes({ onSelectVenue, requestDefaults, onOpenCompany, reportSample, savedQuote }: {
+  onSelectVenue: (venue: Venue) => boolean | void;
+  onOpenCompany: () => void;
+  reportSample: boolean;
+  savedQuote?: Venue;
   requestDefaults?: RequestDefaults;
 }) {
-  const [reportDemo] = useState(() => new URLSearchParams(window.location.search).get('demo') === 'report');
   const [sample, setSample] = useState(() => {
     const initial = quoteRequestSample();
     return requestDefaults ? applyRequestDefaults(initial, requestDefaults) : initial;
   });
-  const [request, setRequest] = useState<QuoteRequest | null>(() => reportDemo ? sample : null);
+  const [request, setRequest] = useState<QuoteRequest | null>(() => reportSample ? sample : null);
   const [selectedId, setSelectedId] = useState('');
-  const [confirmed, setConfirmed] = useState<Venue | null>(null);
+  const [confirmed, setConfirmed] = useState<Venue | null>(() => reportSample ? null : savedQuote ?? null);
+  const [inputError, setInputError] = useState('');
   const [appliedDefaults, setAppliedDefaults] = useState(requestDefaults);
   const resultHeading = useRef<HTMLHeadingElement>(null);
+  const focusNextResults = useRef(false);
   const confirmationHeading = useRef<HTMLHeadingElement>(null);
 
   if (appliedDefaults !== requestDefaults) {
@@ -53,9 +56,9 @@ export default function GroupQuoteDemo({ onSelectVenue, requestDefaults }: {
     if (requestDefaults) {
       const next = applyRequestDefaults(sample, requestDefaults);
       setSample(next);
-      setRequest(reportDemo ? next : null);
+      setRequest(reportSample ? next : null);
       setSelectedId('');
-      setConfirmed(null);
+      setConfirmed(reportSample ? null : savedQuote ?? null);
     }
   }
 
@@ -66,7 +69,9 @@ export default function GroupQuoteDemo({ onSelectVenue, requestDefaults }: {
   const selected = quotes.find(quote => quote.id === selectedId && !quote.unavailable.length);
 
   useEffect(() => {
-    if (request) resultHeading.current?.focus();
+    if (!request || !focusNextResults.current) return;
+    focusNextResults.current = false;
+    resultHeading.current?.focus();
   }, [request]);
 
   useEffect(() => {
@@ -75,6 +80,7 @@ export default function GroupQuoteDemo({ onSelectVenue, requestDefaults }: {
 
   function requestQuotes(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    focusNextResults.current = true;
     setRequest({ ...sample });
     setSelectedId('');
     setConfirmed(null);
@@ -83,16 +89,49 @@ export default function GroupQuoteDemo({ onSelectVenue, requestDefaults }: {
   function confirmQuote() {
     if (!selected || !request) return;
     const venue = {
-      name: selected.name, total: selected.total, date: request.date, time: request.time, guests: request.guests,
+      name: selected.name, total: selected.total, date: request.date, time: request.time, guests: request.guests, source: 'EXAMPLE' as const,
     };
-    onSelectVenue(venue);
+    if (onSelectVenue(venue) !== false) setConfirmed(venue);
+  }
+
+  function saveManualQuote(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const name = String(fields.get('venueName') ?? '').trim();
+    const total = Number(fields.get('venueTotal'));
+    const guests = Number(fields.get('venueGuests'));
+    if (!name || !Number.isSafeInteger(total) || total < 1 || !Number.isInteger(guests) || guests < 1 || guests > 300) {
+      setInputError('업체 이름, 견적 총액과 인원을 확인해 주세요.');
+      return;
+    }
+    const venue = { name, total, guests, source: 'MANUAL' as const,
+      date: String(fields.get('venueDate')), time: String(fields.get('venueTime')) };
+    if (onSelectVenue(venue) === false) return;
+    setInputError('');
     setConfirmed(venue);
   }
 
+  const manualDefaults = savedQuote?.source === 'MANUAL' ? savedQuote : undefined;
+  const formId = [requestDefaults?.date, requestDefaults?.time, requestDefaults?.guests].join('|');
+
   return <div className="business-rehearsal group-quote-demo">
-    <p className="business-rehearsal__meta">부산 고객 방문 시연용입니다. 가상의 업체와 견적을 비교하며 실제 업체에는 요청을 보내지 않아요.</p>
-    <form className="business-rehearsal__card" onSubmit={requestQuotes}>
-      <h2>단체 요청 조건</h2>
+    {!reportSample && <form className="business-rehearsal__card" key={formId} onSubmit={saveManualQuote}>
+      <h2>직접 받은 견적 입력</h2>
+      <p className="business-rehearsal__meta">업체와 확인한 가격을 입력해 행사 예산과 비교하세요.</p>
+      <div className="business-rehearsal__fields">
+        <label className="company-event-demo__full">업체 이름<input name="venueName" maxLength={80} required defaultValue={manualDefaults?.name}/></label>
+        <label className="company-event-demo__full">견적 총액 (원)<input name="venueTotal" type="number" inputMode="numeric" min={1} max={3_000_000_000} step={1} required defaultValue={manualDefaults?.total}/></label>
+        <label>이용 날짜<input name="venueDate" type="date" required defaultValue={requestDefaults?.date ?? manualDefaults?.date ?? sample.date}/></label>
+        <label>식사 시각<input name="venueTime" type="time" required defaultValue={requestDefaults?.time ?? manualDefaults?.time ?? sample.time}/></label>
+        <label>이용 인원<input name="venueGuests" type="number" inputMode="numeric" min={1} max={300} step={1} required defaultValue={requestDefaults?.guests ?? manualDefaults?.guests ?? sample.guests}/></label>
+      </div>
+      {inputError && <p className="business-rehearsal__status" role="alert">{inputError}</p>}
+      <div className="business-rehearsal__actions"><button className="business-rehearsal__button" type="submit">받은 견적 저장</button></div>
+    </form>}
+    <details className="business-rehearsal__card group-quote-demo__examples" open={reportSample || undefined}>
+      <summary>{reportSample ? '단체 요청 조건' : '가상 업체의 견적 예시 비교'}</summary>
+      <p className="business-rehearsal__meta">가상의 업체에 대한 가격 예시예요. 실제 견적 요청은 업체에 별도로 문의해 주세요.</p>
+    <form onSubmit={requestQuotes}>
       <div className="business-rehearsal__fields">
         <label>행사 날짜
           <input type="date" required value={sample.date}
@@ -119,14 +158,14 @@ export default function GroupQuoteDemo({ onSelectVenue, requestDefaults }: {
           onChange={event => setSample(current => ({ ...current, parking: event.target.checked }))}/> 주차</label>
       </fieldset>
       <div className="business-rehearsal__actions">
-        <button className="business-rehearsal__button" type="submit">견적 요청하기</button>
+        <button className="business-rehearsal__button" type="submit">예시 견적 계산</button>
       </div>
     </form>
 
     {request && <section aria-labelledby="group-quote-results">
-      <h2 ref={resultHeading} tabIndex={-1} id="group-quote-results">업체 견적 비교</h2>
+      <h2 ref={resultHeading} tabIndex={-1} id="group-quote-results">예시 업체 견적 비교</h2>
       <p className="business-rehearsal__meta">{request.date} {request.time} · {request.guests}명 · 총예산 {won(request.guests * request.budget)}</p>
-      {!availableCount && <p className="business-rehearsal__status" role="status">조건에 맞는 견적이 없어요. 예산이나 식사 시각을 바꾼 뒤 다시 요청해 보세요.</p>}
+      {!availableCount && <p className="business-rehearsal__status" role="status">조건에 맞는 견적이 없어요. 예산이나 식사 시각을 바꾼 뒤 다시 비교해 보세요.</p>}
       <fieldset className="group-quote-demo__results">
         <legend>견적 한 곳 선택</legend>
         {quotes.map(quote => <article className="business-rehearsal__card" key={quote.id}>
@@ -147,15 +186,17 @@ export default function GroupQuoteDemo({ onSelectVenue, requestDefaults }: {
         </article>)}
       </fieldset>
       {availableCount > 0 && <div className="business-rehearsal__actions">
-        <button className="business-rehearsal__button" type="button" disabled={!selected || Boolean(confirmed)} onClick={confirmQuote}>선택한 견적 확정</button>
+        <button className="business-rehearsal__button" type="button" disabled={!selected || confirmed?.source === 'EXAMPLE'} onClick={confirmQuote}>{reportSample ? '선택한 견적 확정' : '선택한 예시 견적 사용'}</button>
       </div>}
     </section>}
 
+    </details>
+
     {confirmed && <section className="business-rehearsal__card" aria-labelledby="group-quote-confirmation">
-      <h2 ref={confirmationHeading} tabIndex={-1} id="group-quote-confirmation">시연 견적 확정</h2>
+      <h2 ref={confirmationHeading} tabIndex={-1} id="group-quote-confirmation">{confirmed.source === 'MANUAL' ? '받은 견적 저장됨' : '예시 견적 선택'}</h2>
       <p role="status">{confirmed.name} · {confirmed.date} {confirmed.time} · {confirmed.guests}명 · 총 {won(confirmed.total)}</p>
       <div className="business-rehearsal__actions">
-        <a className="business-rehearsal__button" href="#company-event">기업 행사로 가져가기</a>
+        <a className="business-rehearsal__button" href="#company-event" onClick={event => { event.preventDefault(); onOpenCompany(); }}>기업 행사로 가져가기</a>
       </div>
     </section>}
   </div>;

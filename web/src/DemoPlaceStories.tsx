@@ -12,8 +12,8 @@ const demoSponsoredCopy: Readonly<Partial<Record<string, string>>> = {
   'catalog-busan-paradise': '해운대 해변 가까이에서 보내는 하룻밤.',
 };
 
-export function DemoPlaceRating({ place }: { place: Place }) {
-  const review = demoPlaceStoriesEnabled && getDemoPlaceReview(place);
+export function DemoPlaceRating({ place, enabled = demoPlaceStoriesEnabled }: { place: Place; enabled?: boolean }) {
+  const review = enabled && getDemoPlaceReview(place);
   if (!review) return null;
   return <span className="demo-place-rating" aria-label={`시연 평점 5점 만점에 ${review.rating.toFixed(1)}점, 후기 ${review.reviewCount}개`}>
     <Star size={14} fill="currentColor" aria-hidden="true"/>
@@ -21,16 +21,18 @@ export function DemoPlaceRating({ place }: { place: Place }) {
   </span>;
 }
 
-export function DemoPlaceReviewThread({ place }: { place: Place }) {
-  const review = demoPlaceStoriesEnabled && getDemoPlaceReview(place);
+export function DemoPlaceReviewThread({ place, enabled = demoPlaceStoriesEnabled, showExamplePhoto = false }: { place: Place; enabled?: boolean; showExamplePhoto?: boolean }) {
+  const review = enabled && getDemoPlaceReview(place);
   if (!review) return null;
+  const photo = showExamplePhoto ? resolvePlacePhotos(place)[0] : undefined;
   return <section className="demo-place-review" aria-label={`${place.name} 시연 후기와 댓글`}>
     <header className="demo-place-review__header">
       <div><h3>방문 후기</h3><p>시연용으로 작성한 후기와 대화예요.</p></div>
-      <DemoPlaceRating place={place}/>
+      <DemoPlaceRating place={place} enabled={enabled}/>
     </header>
+    {review.oneLine && showExamplePhoto && <p className="demo-place-review__example-summary"><strong>예시 한줄평</strong> {review.oneLine}</p>}
     <ul className="demo-place-review__comments">
-      {review.comments.map(comment => <li key={comment.author} className="demo-place-review__comment">
+      {review.comments.map((comment, index) => <li key={comment.author} className="demo-place-review__comment">
         <div className="demo-place-review__author">
           <span className="demo-place-review__avatar" aria-hidden="true">{comment.author.slice(0, 1)}</span>
           <strong>{comment.author}</strong>
@@ -39,6 +41,10 @@ export function DemoPlaceReviewThread({ place }: { place: Place }) {
           </span>
         </div>
         <p>{comment.text}</p>
+        {index === 0 && photo && <figure className="demo-place-review__example-photo">
+          <img src={photo.image} alt={photo.alt || place.name} loading="lazy"/>
+          <figcaption>등록 사진으로 보여 주는 사진 후기 예시</figcaption>
+        </figure>}
         {comment.replies?.length ? <details className="demo-place-review__thread">
           <summary><MessageCircle size={15} aria-hidden="true"/>답글 {comment.replies.length}개 보기<ChevronDown size={15} aria-hidden="true"/></summary>
           <ul>
@@ -50,9 +56,9 @@ export function DemoPlaceReviewThread({ place }: { place: Place }) {
   </section>;
 }
 
-export function DemoSponsoredPlace({ place, onOpen }: { place: Place; onOpen: () => void }) {
+export function DemoSponsoredPlace({ place, onOpen, enabled = demoPlaceStoriesEnabled }: { place: Place; onOpen: () => void; enabled?: boolean }) {
   const copyId = useId();
-  if (!demoPlaceStoriesEnabled) return null;
+  if (!enabled) return null;
   const photo = resolvePlacePhotos(place)[0];
   const copy = demoSponsoredCopy[place.id] ?? `${place.area} 일정에 들러보세요.`;
   return <article className="demo-sponsored-place" aria-label={`광고 시연 예시 ${place.name}`}>

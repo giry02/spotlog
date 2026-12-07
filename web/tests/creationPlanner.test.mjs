@@ -235,3 +235,12 @@ test('place-undecided travel preserves real date and DAY validation without clai
   assert.equal(plan.explanation.some(line => /최적|예약 완료/.test(line)), false);
   assert.equal(interpretCreationPrompt('부산에서 3일 동안 맛집을 찾고 싶어').purpose, 'TRIP');
 });
+
+test('explicit unsupported districts stay scoped and contradictory nights stop the automatic itinerary', () => {
+  const unsupported = interpretCreationPrompt('서울 종로에서 1박 2일 여행을 해요.');
+  assert.equal(unsupported.region, '서울 종로구');
+  assert.deepEqual(buildCreationPlans(unsupported, [place('seongsu', 'FOOD', { area: '서울 성동', address: '서울 성동구' })]), []);
+  const conflict = interpretCreationPrompt('부산에서 2박 2일 여행을 해요.');
+  assert.match(validateCreationBrief(conflict).join(' '), /숙박일과 여행 일수/);
+  assert.deepEqual(buildCreationPlans(conflict, [place('busan')]), []);
+});

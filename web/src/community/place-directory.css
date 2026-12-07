@@ -51,3 +51,19 @@
   .community-place-directory__image { flex-basis:64px; width:64px; height:64px; }
   .community-place-directory__open { gap:8px; }
 }
+
+.community-place-directory__sort { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin:0 0 12px; }
+.community-place-directory__sort label { display:flex; align-items:center; flex:0 1 auto; gap:8px; min-width:0; color:var(--muted); font-size:13px; }
+.community-place-directory__sort :is(select,button),.community-place-directory__distance select { min-height:44px; min-width:0; max-width:100%; background:var(--surface,#fff); color:var(--ink); border:1px solid var(--line,#deded9); border-radius:10px; padding:7px 9px; font-size:14px; }
+.community-place-directory__sort button[aria-pressed=true] { color:var(--ink); background:#eeeee9; }
+.community-place-directory__distance { margin:0 0 12px; }
+.community-place-directory__distance label { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:13px; }
+.community-place-directory__distance select { flex:1 1 160px; }
+.community-place-directory__distance p,.community-place-directory__example-note { color:var(--muted,#6f6f69); font-size:13px; line-height:1.45; margin:6px 0 10px; }
+.community-place-directory__rank { display:grid; place-items:center; flex:0 0 24px; min-height:24px; border-radius:6px; background:#eeeee9; color:var(--ink); font-weight:700; font-size:12px; }
+.community-place-directory__sponsor { padding:10px 0; border-bottom:1px solid var(--line,#deded9); }
+.community-place-directory__sort :is(select,button):focus-visible,.community-place-directory__distance select:focus-visible { outline:2px solid var(--accent,#ff624a); outline-offset:2px; }
+
+.community-place-directory__discussion { margin-top:16px; padding:12px; border:1px solid var(--line,#deded9); border-radius:12px; background:var(--surface,#fff); }
+.community-place-directory__discussion h3 { margin:0 0 8px; font-size:16px; line-height:1.4; }
+.community-place-directory__discussion .card-social { flex-wrap:wrap; }

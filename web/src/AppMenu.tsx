@@ -1,5 +1,5 @@
 import { createContext, useContext, useState } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, Bookmark, CalendarDays, CheckSquare, ChevronRight, CircleUserRound, Compass, HelpCircle, House, LogIn, MapPin, Menu, MessageCircle, Route, Settings, Share2, Sparkles, Users, WifiOff } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Bookmark, BriefcaseBusiness, CalendarDays, CheckSquare, ChevronRight, CircleUserRound, Compass, HelpCircle, House, LogIn, MapPin, Menu, MessageCircle, Route, Settings, Share2, Sparkles, Users, WifiOff } from 'lucide-react';
 import { BottomSheet } from './BottomSheet';
 import { useAccount } from './accountContext';
 import type { Journey } from './data';
@@ -25,6 +25,7 @@ export function AppMenu({ onClose, onNavigate, myRegionLabel }: { onClose: () =>
     { label: '초대·가입 신청', description: '받은 초대와 신청 상태', icon: LogIn, route: 'together-invites', group: '모임 준비' },
     { label: '내 할 일', description: '모임에서 맡은 준비 항목', icon: CheckSquare, route: 'together-tasks', group: '모임 준비' },
     { label: '내 공유 관리', description: '공유한 여행기 확인·공유 해제', icon: Share2, route: 'together-shares', group: '모임 준비' },
+    { label: '기업 행사·단체 견적', description: '행사 일정, 업체 견적과 비용 정산', icon: BriefcaseBusiness, route: 'company-event', group: '모임 준비' },
     { label: '여행 만들기', description: '저장 장소 또는 조건으로 계획', icon: Route, route: 'create-trip', group: '여행 도구' },
     { label: '오프라인 저장', description: '이 기기에 내려받은 내 여행', icon: WifiOff, route: 'offline', group: '여행 도구' },
     { label: '내 동네·위치 관리', description: myRegionLabel || '현재 위치로 내 동네 설정', icon: MapPin, route: 'my-regions', group: '설정·안내' },

@@ -1,5 +1,6 @@
-import { createSeedState, hydrateReviewDemoContent } from './seed.ts';
+import { createReportGroupSeed, createSeedState, hydrateReportEnterpriseAppointment, hydrateReviewDemoContent } from './seed.ts';
 import type { Place } from '../data';
+import { customerStorage, reportDataMode, reportSampleMode, reportSampleStorageKey } from '../reportSample.ts';
 import type { TogetherState } from './model.ts';
 import { hydrateDiscoveryCatalog } from './discoveryExamples.ts';
 import { isChatStickerId } from './chatExpressionContract.ts';
@@ -134,9 +135,10 @@ export function createTogetherRepository(accountId: string, displayName: string,
   let unavailable = false;
   let lastRaw: string | null = null;
   let selectedStorage: Storage | undefined = storage;
-  let state = frozen(createSeedState(accountId, displayName, places));
+  const seed = () => (reportSampleMode ? createReportGroupSeed : createSeedState)(accountId, displayName, places);
+  let state = frozen(seed());
   try {
-    selectedStorage ??= typeof window === 'undefined' ? undefined : window.localStorage;
+    selectedStorage ??= typeof window === 'undefined' ? undefined : customerStorage();
     if (!selectedStorage) throw new Error('storage-unavailable');
     lastRaw = selectedStorage.getItem(key);
     if (lastRaw !== null) {
@@ -144,7 +146,8 @@ export function createTogetherRepository(accountId: string, displayName: string,
       if (!isTogetherState(loaded)) throw new Error('invalid-data');
       state = frozen(loaded);
       const catalogReady = hydrateExampleMemberAvatars(hydrateDiscoveryCatalog(loaded, places), accountId);
-      const hydrated = hydrateReviewDemoContent(catalogReady, accountId, places);
+      const reviewReady = hydrateReviewDemoContent(catalogReady, accountId, places);
+      const hydrated = reportSampleMode ? hydrateReportEnterpriseAppointment(reviewReady, accountId) : reviewReady;
       if (hydrated !== loaded) {
         try {
           if (!isTogetherState(hydrated)) throw new Error('invalid-review-content');
@@ -168,7 +171,7 @@ export function createTogetherRepository(accountId: string, displayName: string,
       if (!selectedStorage) return;
       const raw = selectedStorage.getItem(key);
       if (raw === lastRaw && !unavailable) return;
-      const next: unknown = raw === null ? createSeedState(accountId, displayName, places) : JSON.parse(raw);
+      const next: unknown = raw === null ? seed() : JSON.parse(raw);
       if (!isTogetherState(next)) throw new Error('invalid-external-data');
       state = frozen(next); lastRaw = raw; unavailable = false; error = null;
       notify();
@@ -186,8 +189,11 @@ export function createTogetherRepository(accountId: string, displayName: string,
       : events;
     if (!environment || !selectedStorage) return;
     const foreground = () => environment.document?.visibilityState !== 'hidden';
+    const wrappedStorage = reportDataMode && selectedStorage === customerStorage();
+    const eventStorage = wrappedStorage ? window.localStorage : selectedStorage;
+    const eventKey = wrappedStorage ? reportSampleStorageKey(key) : key;
     const onStorage = (event: StorageEvent) => {
-      if (event.storageArea === selectedStorage && (event.key === key || event.key === null) && foreground()) refreshStoredSnapshot();
+      if (event.storageArea === eventStorage && (event.key === eventKey || event.key === null) && foreground()) refreshStoredSnapshot();
     };
     const onForeground = () => { if (foreground()) refreshStoredSnapshot(); };
     environment.window.addEventListener('storage', onStorage);

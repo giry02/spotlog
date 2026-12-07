@@ -1,3 +1,4 @@
+import { parseChatAiSummaryOutput, type ChatAiSummaryOutput, type ChatAiSummaryRequest } from './chatAiSummary.ts';
 import { canReadChatDigest, selectChatDigestMessages, type ChatDigestContext, type ChatDigestSource } from './chatDigest.ts';
 
 export type ChatSummaryExampleCategory = 'DECISION' | 'CHANGED' | 'PENDING' | 'PREPARATION';
@@ -91,6 +92,25 @@ export function getChatSummaryExample(context: ChatDigestContext, filters: ChatS
   const used = new Set(items.flatMap(item => item.sourceIds));
   return { exampleId: spec.id, groupId: spec.groupId, roomId: spec.roomId, filters: { ...filters }, items,
     sources: exact.filter(source => used.has(source.id)), sourceCount: selected.length, excludedItemCount: spec.items.length - items.length };
+}
+
+/** Reuse the summary UI's citation contract with known, matching sample utterances. */
+export function reportChatSummaryOutput(context: ChatDigestContext, request: ChatAiSummaryRequest): ChatAiSummaryOutput {
+  const exact = getChatSummaryExample(context, { scope: 'all' }, Date.parse(request.payload.cutoff));
+  const chosen = new Set(request.payload.sources.map(source => source.id));
+  const purpose = request.payload.purpose;
+  const allowed = purpose === 'PREPARATION' ? ['PREPARATION'] : purpose === 'OPEN_QUESTIONS' ? ['PENDING'] : null;
+  const kinds = { DECISION: 'TIME_PLACE', CHANGED: 'CHANGED', PENDING: 'OPEN_QUESTIONS', PREPARATION: 'PREPARATION' } as const;
+  const sections = chatSummaryExampleCategories
+    .filter(category => !allowed || allowed.includes(category.id))
+    .map(({ id, label }) => ({
+      heading: label, kind: kinds[id],
+      items: (exact?.items ?? []).filter(item => item.category === id && item.sourceIds.every(source => chosen.has(source)))
+        .map(item => ({ text: item.text, sourceIds: item.sourceIds })),
+    }))
+    .filter(section => section.items.length);
+  if (!sections.length) throw new Error('이 범위에서 기존 예시와 일치하는 원문이 없어요. 기간과 발언자를 확인해 주세요.');
+  return parseChatAiSummaryOutput({ title: '부산 가족여행 예시 요약', sections }, request);
 }
 
 /** Parent must call against its latest repository state before explicitly applying the selected examples. */

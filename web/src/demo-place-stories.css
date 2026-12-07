@@ -94,3 +94,8 @@
 .demo-sponsored-place__title { display: grid; min-width: 0; gap: 3px; overflow-wrap: anywhere; }
 .demo-sponsored-place__title > strong { font-size: 15px; line-height: 1.35; }
 .demo-sponsored-place__copy { font-size: 14px; line-height: 1.4; word-break: keep-all; }
+
+.demo-place-review__example-summary { margin:12px 0 0; padding:10px; background:var(--paper,#f8f8f6); border-radius:8px; font-size:13px; line-height:1.5; }
+.demo-place-review__example-photo { margin:10px 0 0; }
+.demo-place-review__example-photo img { display:block; width:min(100%,220px); max-height:150px; object-fit:cover; border-radius:8px; }
+.demo-place-review__example-photo figcaption { margin-top:4px; color:var(--muted,#6f6f69); font-size:12px; }

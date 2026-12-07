@@ -10,10 +10,6 @@ function isReportDraft(tourId: string): boolean {
   return tourId === reportDraftId || tourId.startsWith(reportDraftId + '-repeat-');
 }
 
-export function isReportSeedTour(tourId: string): boolean {
-  return tourId === reportBookedTourId || isReportDraft(tourId);
-}
-
 export function hasUnpublishedReportDraft(state: TourOperatorState): boolean {
   return state.listings.some(({ tour, published }) => !published && isReportDraft(tour.id));
 }

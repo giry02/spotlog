@@ -1,7 +1,7 @@
 import { useUiCopy } from './frontendCopy';
 import { useLocale } from './locale';
-import { useEffect, useState, type ReactNode } from 'react';
-import { Activity, ArrowDown, ArrowUp, ArrowLeft, ArrowRight, CalendarDays, ChevronRight, MapPin, MapPinPlus, Plus, Sparkles, Trash2, MoreHorizontal, Copy, Undo2, CheckCircle2, SkipForward, RefreshCw, Clock3, Map as MapIcon, Utensils, Coffee, BedDouble, Store, GripVertical } from 'lucide-react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Activity, ArrowDown, ArrowUp, ArrowLeft, ArrowRight, CalendarDays, ChevronRight, MapPin, MapPinPlus, Plus, ReceiptText, Sparkles, Trash2, MoreHorizontal, Copy, Undo2, CheckCircle2, SkipForward, RefreshCw, Clock3, Map as MapIcon, Utensils, Coffee, BedDouble, Store, GripVertical } from 'lucide-react';
 import { placeKindLabel, type Journey, type Place, type PlanningSlot } from './data';
 import { plannerTimeline, planningSlotLabel, planningGapLabel, plannerVisitContext } from './plannerTimeline';
 import { DayNavigation } from './DayNavigation';
@@ -29,11 +29,14 @@ import './trip-usability.css';
 import './personal-trip-purpose.css';
 import './together/creation-preferences.css';
 
+const CustomerSettlement = lazy(() => import('./CustomerSettlement'));
+
 type Props = { journey: Journey; initialDay?: number; catalog: Place[]; savedPlaces: Place[]; onBack: () => void; onChange: (next: Journey) => boolean; onAddLandmark: () => void;
   onGuide?: (day: number) => void; onTrash?: () => void; onTogether?: () => void; onTryWithPeople?: () => void;
+  settlementAccountId?: string;
   onSaveBusiness:(place:Place)=>boolean;
   onCopy: () => void; onJournal: (options?: { includePlanned?: boolean }) => void; renderMap: (places: Place[], selected: string | undefined, onSelect: (id: string) => void, onResolveWarning?: (warning: RouteWarning) => void) => ReactNode };
-export function PersonalTrip({ journey: input, initialDay, catalog, savedPlaces, onBack, onChange, onCopy, onJournal, renderMap,onSaveBusiness,onGuide,onTrash,onTogether,onTryWithPeople }: Props) {
+export function PersonalTrip({ journey: input, initialDay, catalog, savedPlaces, onBack, onChange, onCopy, onJournal, renderMap,onSaveBusiness,onGuide,onTrash,onTogether,onTryWithPeople,settlementAccountId }: Props) {
   const copy=useUiCopy();
   const { locale, t } = useLocale();
   const en = locale === 'en';
@@ -49,6 +52,7 @@ export function PersonalTrip({ journey: input, initialDay, catalog, savedPlaces,
   const [addingLandmark, setAddingLandmark] = useState(false);
   const [placeSearchMode,setPlaceSearchMode] = useState<'MANUAL'|'ASSISTANT'>('MANUAL');
   const [menu, setMenu] = useState<'trip'|'day'|null>(null);
+  const [settlementOpen, setSettlementOpen] = useState(false);
   const [tripSettings, setTripSettings] = useState<{title:string;startDate:string;endDate:string;datesOnly?:boolean}|null>(null);
   const [editing, setEditing] = useState<Place | null>(null);
   const [stayEditing,setStayEditing]=useState<Place|null>(null);
@@ -291,6 +295,7 @@ export function PersonalTrip({ journey: input, initialDay, catalog, savedPlaces,
     {tripSettings && <BottomSheet title={tripSettings.datesOnly?(en?'Set trip dates':'여행 날짜 정하기'):copy("여행 이름과 날짜")} onClose={()=>{setTripSettings(null);setError('');}}><div className="plan-form">{!tripSettings.datesOnly && <Field label={copy("여행 이름")}><input value={tripSettings.title} onChange={event=>setTripSettings({...tripSettings,title:event.target.value})}/></Field>}<Field label={copy("출발 날짜 (선택)")}><input type="date" aria-label={en?'Start date':'출발 날짜'} value={tripSettings.startDate} onInput={event=>changeTripStart(event.currentTarget.value)} onChange={event=>changeTripStart(event.currentTarget.value)}/></Field><Field label={en?'Last date (optional)':'마지막 날짜 (선택)'}><input type="date" aria-label={en?'Last date':'마지막 날짜'} min={tripSettings.startDate||undefined} value={tripSettings.endDate} onInput={event=>setTripSettings({...tripSettings,endDate:event.currentTarget.value})} onChange={event=>setTripSettings({...tripSettings,endDate:event.currentTarget.value})}/></Field><p className="plan-help">{emptyTrip?(en?'Empty days follow your chosen dates. You can add places whenever you like.':'선택한 기간만큼 DAY를 만들어요. 장소는 나중에 담아도 돼요.'):(en?'Places and bookings are kept. To shorten the trip, review days in the DAY menu first.':'담은 장소와 예약은 유지해요. 기간을 줄이려면 DAY 메뉴에서 먼저 확인해 주세요.')}</p><Button disabled={!tripSettings.title.trim()} onClick={saveTripSettings}>{tripSettings.datesOnly?(en?'Save dates':'날짜 저장'):en ? 'Save changes' : copy("변경 저장")}</Button>{error&&<p role="alert">{error}</p>}</div></BottomSheet>}
     {menu && <BottomSheet title={menu==='trip'?(en ? 'Manage trip' : copy("내 여행 관리")):`DAY ${day.day} ${en ? 'settings' : copy("관리")}`} onClose={closeMenu}><div className="plan-form">{menu==='trip'?<>{onTryWithPeople && <Button variant="secondary" onClick={() => { closeMenu(); onTryWithPeople(); }}>우리끼리 해보기 · 동선으로 약속 만들기</Button>}{onTogether && <Button variant="secondary" onClick={() => { closeMenu(); onTogether(); }}>함께하기 · 모임에 일정 담기</Button>}
       <Button variant="secondary" onClick={()=>{closeMenu();openTripSettings();}}>{en ? 'Trip name and dates' : copy("여행 이름 · 날짜")}</Button>
+      {canEditTrip && settlementAccountId && <Button variant="secondary" onClick={() => { closeMenu(); setSettlementOpen(true); }}><ReceiptText size={17}/>{en ? 'Trip expenses' : '여행 비용 정산'}</Button>}
       {!isEditing && <>
         <OfflineTripManagement state={offlineTrip}/>
         {onGuide && <Button variant="secondary" onClick={()=>{closeMenu();onGuide(day.day);}}><MapPin size={16}/>{en?'Travel guide':'여행 안내'}</Button>}
@@ -306,6 +311,11 @@ export function PersonalTrip({ journey: input, initialDay, catalog, savedPlaces,
       <p className="plan-help">{copy("DAY를 삭제하면 이 날짜의 장소도 빠져요. 현재 화면에서 마지막 변경 취소로 되돌릴 수 있어요.")}</p>
       <Button variant="danger" disabled={journey.days.length<=1} onClick={()=>attempt(()=>removePlanDay(journey,day.dayId!),()=>{setSelectedDay(Math.max(1,day.day-1));closeMenu();},Math.max(1,day.day-1))}>{en ? 'Remove this day' : copy("이 DAY 삭제")}</Button>
     </>}{error && <p className="ui-error" role="alert">{error}</p>}</div></BottomSheet>}
+    {settlementOpen && canEditTrip && settlementAccountId && <BottomSheet title={en ? 'Trip expenses' : '여행 비용 정산'} onClose={() => setSettlementOpen(false)}>
+      <Suspense fallback={<p role="status">{en ? 'Loading…' : '정산 내역을 불러오는 중…'}</p>}>
+        <CustomerSettlement scope={{ kind: 'PERSONAL_TRIP', accountId: settlementAccountId, id: journey.id }} title={journey.title} canEdit/>
+      </Suspense>
+    </BottomSheet>}
     {stayEditing&&<BottomSheet title={`${stayEditing.name} · ${en?'Add stay dates':'숙박일 추가'}`} onClose={()=>setStayEditing(null)}><div className="plan-form"><p className="plan-help">{copy("기존 숙박일은 유지하고, 선택한 날에도 이 숙소를 담아요.")}</p><StayForm journey={journey} dayId={day.dayId!} onSubmit={choice=>{try{if(!save(setPlanStay(journey,stayEditing,choice.dayId,choice.nights,choice.fixed)))return en?'Could not save.':'저장하지 못했어요.';setStayEditing(null);return null;}catch(error){return error instanceof Error?error.message:copy("숙박일을 확인해 주세요.");}}}/></div></BottomSheet>}
     {editing && <BottomSheet title={editing.name} onClose={()=>setEditing(null)}><div className="plan-form">
       {!isEditing && <>

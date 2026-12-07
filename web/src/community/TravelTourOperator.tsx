@@ -9,7 +9,7 @@ import { hasLocation } from '../tripPlan';
 import { Button, Field } from '../ui';
 import { createDemoTravelTours, type TravelTour } from './travelTours';
 import {
-  publishTourPromotion, readTourOperatorState, registerTourDraft,
+  isUpcomingTourSession, publishTourPromotion, readTourOperatorState, registerTourDraft,
   TOUR_OPERATOR_CHANGE_EVENT, type TourDraftInput, type TourOperatorState,
 } from './tourOperatorStore';
 import { hasUnpublishedReportDraft, isTourReportDemo, prepareNextReportTourDraft, tourWorkspaceStorage, tourWorkspaceStorageKey } from './tourReportDemo';
@@ -243,9 +243,11 @@ export default function TravelTourOperator({ places, onTravel }: {
       {!state.listings.length ? <p className="tour-operator__empty">등록한 투어가 없어요. 투어 등록에서 예시를 채워 시연할 수 있어요.</p> :
         <ul className="tour-operator__list">{state.listings.map(({ tour, published }) => {
           const session = tour.sessions[0];
+          const upcoming = tour.sessions.some(item => isUpcomingTourSession(item));
+          const status = !upcoming ? '일정 종료' : published ? '홍보 중' : '등록 완료 · 미게시';
           return <li className="tour-operator__listing" key={tour.id}>
             <div className="tour-operator__listing-top">
-              <span className="tour-operator__badge" data-published={published}>{published ? '홍보 중' : '등록 완료 · 미게시'}</span>
+              <span className="tour-operator__badge" data-published={published && upcoming}>{status}</span>
               <span className="tour-operator__meta">{formatPrice(tour.price)} / 1인</span>
             </div>
             <strong>{tour.title}</strong>
@@ -253,9 +255,9 @@ export default function TravelTourOperator({ places, onTravel }: {
             <p><MapPin size={15} aria-hidden="true"/>{tour.meeting.name}</p>
             <p><CalendarDays size={15} aria-hidden="true"/>{session.date} · {session.time}</p>
             <p><Users size={15} aria-hidden="true"/>{reservationsByTour.get(tour.id) ?? 0}명 예약 / 정원 {session.seats}명</p>
-            {published
+            {upcoming && (published
               ? <Button variant="secondary" size="compact" onClick={onTravel}>여행 탭에서 보기<ArrowRight size={16} aria-hidden="true"/></Button>
-              : <Button size="compact" loading={promoting === tour.id} disabled={Boolean(promoting)} onClick={() => void publish(tour)}><Megaphone size={16} aria-hidden="true"/>여행 탭에 홍보 올리기</Button>}
+              : <Button size="compact" loading={promoting === tour.id} disabled={Boolean(promoting)} onClick={() => void publish(tour)}><Megaphone size={16} aria-hidden="true"/>여행 탭에 홍보 올리기</Button>)}
           </li>;
         })}</ul>}
     </section>

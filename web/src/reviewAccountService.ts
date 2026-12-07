@@ -5,10 +5,10 @@ import type { SocialAccountAdapter, SocialSession } from './socialAccountService
 const sessionKey = 'spotlog.review.account.session.v1';
 type ReviewStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 /** DEV or explicitly enabled static preview only. This is not service authentication. */
-export function createReviewAccountAdapter(suppliedStorage?: ReviewStorage | null): SocialAccountAdapter {
+export function createReviewAccountAdapter(suppliedStorage?: ReviewStorage | null, { initiallySignedIn = false } = {}): SocialAccountAdapter {
   const reviewAccount = { email: 'demo@spotlog.test', password: 'SpotlogDemo123!' };
   const user = { id: 'spotlog-local-review-member', displayName: '검수 여행자', email: reviewAccount.email, provider: 'EMAIL' as const };
-  let storage = suppliedStorage, signed = false;
+  let storage = suppliedStorage, signed = initiallySignedIn;
   if (storage === undefined) try { storage = window.sessionStorage; } catch { storage = null; }
   const read = () => { try { return storage ? storage.getItem(sessionKey) === 'signed' : signed; } catch { storage = null; return signed; } };
   const write = (value: boolean) => { signed = value; try { if (value) storage?.setItem(sessionKey, 'signed'); else storage?.removeItem(sessionKey); } catch { storage = null; /* memory-only review remains usable */ } };

@@ -6,7 +6,7 @@ import { Button, Field } from '../ui';
 import { createDemoTravelTours, type TravelTour, type TravelTourBooking, type TravelTourSession } from './travelTours';
 import { isUpcomingTourSession, readTourOperatorState, recordTourReservation, remainingTourSeats, selectPublishedTravelTours,
   TOUR_OPERATOR_CHANGE_EVENT, type TourOperatorState, type TourReservation } from './tourOperatorStore';
-import { isReportSeedTour, isTourReportDemo, tourWorkspaceStorage, tourWorkspaceStorageKey } from './tourReportDemo';
+import { isTourReportDemo, tourWorkspaceStorage, tourWorkspaceStorageKey } from './tourReportDemo';
 import './travel-tours.css';
 
 export interface TravelToursActions {
@@ -192,7 +192,7 @@ export function TravelTourDiscovery({ region, query, onMore, tourTrips = [], onA
   const [state, setState] = useState(readTourState);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const reportDemo = isTourReportDemo();
-  const tours = selectPublishedTravelTours(state, createDemoTravelTours());
+  const tours = selectPublishedTravelTours(state, createDemoTravelTours()).filter(tour => tour.sessions.some(session => isUpcomingTourSession(session)));
   const selected = tours.find(tour => tour.id === selectedId);
   useEffect(() => {
     const refresh = () => setState(readTourState());
@@ -207,7 +207,6 @@ export function TravelTourDiscovery({ region, query, onMore, tourTrips = [], onA
   const search = normalize(query);
   const scope = normalize(region);
   const filtered = tours.filter(tour => (!scope || normalize(tour.region) === scope)
-    && (!reportDemo || !isReportSeedTour(tour.id) || tour.sessions.some(session => isUpcomingTourSession(session)))
     && (!search || normalize([tour.title, tour.operator, tour.area, tour.category, tour.description].join(' ')).includes(search)));
   const firstBookableAd = reportDemo ? filtered.find(tour => tour.sponsored && tour.sessions.some(session =>
     availableSeats(session, state) > 0 && !state.reservations.some(item => item.sessionId === session.id))) : undefined;

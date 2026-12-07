@@ -7,6 +7,7 @@ import { interestKindLabels } from './interestCollectionStore';
 import { configuredPlanningAiEndpoint, requestPlaceAi } from './planningAiService';
 import { placeAssistantPromptLimit, placeAssistantRegions, preparePlaceAssistant, type PlaceAssistantKind } from './placeAssistantModel';
 import { buildPlaceSearchPresentation, formatPlaceSearchDistance, placeSearchOriginOptions, type PlaceSearchSort } from './placeSearchPresentation';
+import { reportSampleMode } from './reportSample';
 import './place-assistant.css';
 
 export interface PlaceAssistantSelection {
@@ -18,7 +19,7 @@ export interface PlaceAssistantSelection {
   onSelect: (place: Place) => string | null | Promise<string | null>;
 }
 export interface PlaceAssistantSheetProps {
-  active: boolean; inline?: boolean;
+  active: boolean; inline?: boolean; autoSearch?: boolean;
   places: ReadonlyArray<Place>; references?: ReadonlyArray<HomeRegionReference>;
   initialRegion?: string; initialDistrict?: string; initialPrompt?: string; initialOriginId?: string; initialKind?: PlaceAssistantKind;
   savedIds?: ReadonlyArray<string>; onToggleSave?: (id: string) => void;
@@ -27,13 +28,13 @@ export interface PlaceAssistantSheetProps {
 }
 type SearchRun = { type: 'idle' | 'busy' } | { type: 'error'; message: string }
   | { type: 'result'; mode: 'model' | 'catalog'; ids: string[]; criteriaKey: string };
-const endpoint = configuredPlanningAiEndpoint(import.meta.env.VITE_PLANNING_AI_ENDPOINT);
+const endpoint = reportSampleMode ? '' : configuredPlanningAiEndpoint(import.meta.env.VITE_PLANNING_AI_ENDPOINT);
 const emptyReferences: ReadonlyArray<HomeRegionReference> = [];
 const pageSize = 8;
 const sorts: Array<[PlaceSearchSort, string]> = [['RECOMMENDED', '추천순'], ['MATCH', '조건 맞는순'], ['DISTANCE', '가까운순'], ['NAME', '이름순']];
 const PlacesMap = lazy(() => import('./InterestPlacesMap'));
 
-export default function PlaceAssistantSheet({ active, inline, places, references = emptyReferences, initialRegion, initialDistrict, initialPrompt, initialOriginId, initialKind='ALL', savedIds = [], onToggleSave, onOpenPlace, onClose, selection }: PlaceAssistantSheetProps) {
+export default function PlaceAssistantSheet({ active, inline, autoSearch = false, places, references = emptyReferences, initialRegion, initialDistrict, initialPrompt, initialOriginId, initialKind='ALL', savedIds = [], onToggleSave, onOpenPlace, onClose, selection }: PlaceAssistantSheetProps) {
   const promptId = useId();
   const [prompt, setPrompt] = useState(initialPrompt?.slice(0, placeAssistantPromptLimit) ?? '');
   const [region, setRegion] = useState(''), [kind, setKind] = useState<PlaceAssistantKind>(initialKind);
@@ -45,6 +46,7 @@ export default function PlaceAssistantSheet({ active, inline, places, references
   const selectionLock = useRef<object|null>(null), selectionRef = useRef(selection), selectionEpoch = useRef(0);
   selectionRef.current = selection;
   const [selectedIds, setSelectedIds] = useState<string[]>([]), [comparing, setComparing] = useState(false), [mapOpen, setMapOpen] = useState(false), [feedback, setFeedback] = useState('');
+  const initialSearchDone = useRef(false);
   const pending = useRef<{controller: AbortController; key: string} | null>(null);
   const outputRef = useRef<HTMLElement>(null), comparisonRef = useRef<HTMLElement>(null), contentRef = useRef<HTMLDivElement>(null), queryRef = useRef<HTMLDivElement>(null);
   const returnScroll = useRef<{id:string;top:number} | null>(null);
@@ -60,9 +62,18 @@ export default function PlaceAssistantSheet({ active, inline, places, references
   const rows = presentation.rows;
   const filteredOrigins = origins.filter(place => !originQuery.trim() || `${place.name} ${place.area}`.toLowerCase().includes(originQuery.trim().toLowerCase())).slice(0, 12);
   const selectedRows = selectedIds.flatMap(id => { const row = rows.find(item => item.place.id === id); return row ? [row] : []; });
-  const scopeLabel = [prepared.region, prepared.district].filter(Boolean).join(' ');
+  const scopeLabel = [prepared.region, ...(prepared.localityLabels.length ? prepared.localityLabels : [prepared.district])].filter(Boolean).join(' ');
   const appliedKinds = prepared.requestedKinds.map(item => interestKindLabels[item]);
 
+  useEffect(() => {
+    if (!autoSearch || !active || initialSearchDone.current || !prepared.prompt) return;
+    initialSearchDone.current = true;
+    setAttempted(true);
+    if (!prepared.issue) {
+      setRun({type:'result', mode:'catalog', ids:prepared.localPlaceIds, criteriaKey});
+      setEditing(false);
+    }
+  }, [autoSearch, active, prepared, criteriaKey]);
   useEffect(() => () => { pending.current?.controller.abort(); pending.current = null; }, []);
   useEffect(() => { selectionEpoch.current += 1; selectionLock.current=null; setSelectingId(''); setSelectionError(''); setFeedback(''); return () => { selectionEpoch.current += 1; selectionLock.current=null; }; }, [selection?.scopeKey]);
   useEffect(() => {
@@ -168,6 +179,7 @@ export default function PlaceAssistantSheet({ active, inline, places, references
       {run.type === 'error' && <div className="place-assistant__message"><p role="alert">{run.message}</p><button type="button" onClick={searchCatalog}>등록 장소로 찾기</button></div>}
       {result && <>
         <div className="place-assistant__result-heading" role="status"><div><small>{result.mode === 'model' ? 'AI가 고른 후보' : '조건에 맞는 등록 장소'}</small><h3>{scopeLabel || '검색한 지역'} · {rows.length}곳</h3></div>{rows.length > 0 && <button type="button" aria-pressed={mapOpen} onClick={() => setMapOpen(value => !value)}>{mapOpen ? <List size={17}/> : <Map size={17}/>} {mapOpen ? '목록 보기' : '지도 보기'}</button>}</div>
+        {prepared.unverified.length > 0 && <details open className="place-assistant__verification"><summary>방문 전 확인할 조건 <span>{prepared.unverified.length}</span><ChevronDown size={14}/></summary><p>{prepared.unverified.join(' · ')}</p><p>등록 자료에서 확인되지 않았어요. 업체나 현장에서 직접 확인해 주세요.</p></details>}
         {rows.length > 0 && <>
         <div className="place-assistant__sort" role="group" aria-label="장소 정렬">{sorts.map(([id, label]) => <button type="button" aria-pressed={sort === id} key={id} onClick={() => chooseSort(id)}>{id === 'RECOMMENDED' && <ArrowDownWideNarrow size={15}/>} {label}</button>)}</div>
         {presentation.requestedCount && rows.length < presentation.requestedCount && <p className="place-assistant__hint">{presentation.requestedCount}곳을 요청했지만 현재 조건에서 확인한 후보는 {rows.length}곳이에요.</p>}
@@ -175,7 +187,6 @@ export default function PlaceAssistantSheet({ active, inline, places, references
         <button type="button" className="place-assistant__origin-toggle" aria-expanded={originOpen} onClick={() => setOriginOpen(value => !value)}><MapPin size={17}/><span>{availableOrigin ? `거리 기준 · ${availableOrigin.name}` : '거리 기준 장소 선택'}</span><ChevronDown size={16}/></button>
         {originOpen && <section className="place-assistant__origin" aria-label="거리 기준 장소 고르기"><label>기준 장소 검색<input type="search" value={originQuery} onChange={event => setOriginQuery(event.target.value)} placeholder="랜드마크·카페·식당 이름"/></label><div role="group" aria-label="선택할 거리 기준 장소">{filteredOrigins.map(place => <button type="button" aria-pressed={originId === place.id} key={place.id} onClick={() => { setOriginId(place.id); setOriginOpen(false); if (sort === 'DISTANCE') setVisible(pageSize); }}><MapPin size={15}/><span><strong>{place.name}</strong><small>{place.area}</small></span>{originId === place.id && <Check size={16}/>}</button>)}{!filteredOrigins.length && <p>이 지역에서 좌표를 확인한 기준 장소가 없어요.</p>}</div>{originId && <button type="button" onClick={() => { setOriginId(''); setSort('RECOMMENDED'); }}>거리 기준 해제</button>}</section>}
         {originId && !availableOrigin && <p role="status" className="place-assistant__notice">기준 장소가 바뀌었어요. 현재 공개된 장소를 다시 선택해 주세요.</p>}
-        {prepared.unverified.length > 0 && <details className="place-assistant__verification"><summary>방문 전 확인할 조건 <span>{prepared.unverified.length}</span><ChevronDown size={14}/></summary><p>{prepared.unverified.join(' · ')} 정보는 업체 안내에서 확인해 주세요. 거리 표시는 등록 좌표 사이의 직선거리예요.</p></details>}
         {selectedRows.length > 0 && <div className="place-assistant__compare-bar"><span>비교할 후보 <strong>{selectedRows.length}/3</strong></span><button type="button" disabled={selectedRows.length < 2} aria-expanded={comparing} onClick={() => setComparing(value => !value)}>{comparing ? '비교 접기' : '선택한 장소 비교'}</button><button type="button" aria-label="비교 선택 초기화" onClick={() => { setSelectedIds([]); setComparing(false); }}><X size={18}/></button></div>}
         {mapOpen && <Suspense fallback={<p role="status">지도를 불러오고 있어요.</p>}><PlacesMap places={rows.map(row => row.place)} onSelectPlace={openPlace} heading="추천 장소의 위치" ariaLabel="추천 장소 지도" mapLabel="검색한 장소 위치 지도"/></Suspense>}
         </>}

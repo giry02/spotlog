@@ -64,3 +64,13 @@ test('uses approved region references and sends unique public IDs of bounded siz
   assert.equal(bounded.prompt.length, placeAssistantPromptLimit);
   assert.equal(bounded.localPlaceIds.length, grounds.length + 1);
 });
+
+test('requires the requested district even when no place is registered there and shows conditions to verify', () => {
+  const unavailable = preparePlaceAssistant({ prompt: '부산 강서구에서 펫동반 비건 카페 2곳을 찾아주세요.' }, sample);
+  assert.deepEqual(unavailable.localityLabels, ['강서구']);
+  assert.deepEqual(unavailable.candidateIds, []);
+  assert.deepEqual(unavailable.localPlaceIds, []);
+  assert.ok(unavailable.unverified.includes('반려동물 동반'));
+  assert.ok(unavailable.unverified.includes('식단·메뉴'));
+  assert.match(preparePlaceAssistant({ prompt: '부산에서 카페 99곳을 찾아주세요.' }, sample).issue, /1~60곳/);
+});

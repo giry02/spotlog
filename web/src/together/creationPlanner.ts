@@ -1,5 +1,6 @@
 import type { Place } from '../data';
 import type { GroupKind, GroupTopic } from './model';
+import { contradictoryNightCount, requestedPlanningLocality, unverifiedPlanningConditions } from '../planningConditions.ts';
 
 export type CreationPurpose = 'MEETUP' | 'OUTING' | 'TRIP' | 'GROUP';
 export interface CreationBrief {
@@ -44,7 +45,7 @@ const normalizedRegion = (value: unknown): string => {
   for (const [original, replacement] of Object.entries(regionAliases)) text = text.replaceAll(original, replacement);
   return text.replace(/[,/·]+/g, ' ').replace(/\s+/g, ' ').trim();
 };
-const regionTokens = (value: string) => normalizedRegion(value).split(' ').filter(Boolean).map(token => token.replace(/(?:특별자치시|광역시|특별시|특별자치도|[시군구])$/, ''));
+const regionTokens = (value: string) => normalizedRegion(value).split(' ').filter(Boolean).map(token => token.length >= 3 ? token.replace(/[시군구읍면동]$/, '') : token);
 const rootRegion = (value: string) => normalizedRegion(value).split(' ')[0] || '';
 const validDate = (value: unknown): value is string => {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -101,7 +102,7 @@ export function creationCatalogPlaces(brief: Pick<CreationBrief, 'region'>, plac
     const expectedRoot = tokens[0];
     // A conflicting province/city cannot be repaired by a matching shop name or lower district token.
     if (regionRoots.includes(expectedRoot) && [area[0], address[0]].some(root => regionRoots.includes(root) && root !== expectedRoot)) return false;
-    return tokens.every(token => [...area, ...address].some(part => part === token || (!regionRoots.includes(token) && part.startsWith(token))));
+    return tokens.every(token => [...area, ...address].some(part => part === token));
   }).sort((a, b) => a.id.localeCompare(b.id));
 }
 
@@ -123,14 +124,9 @@ export function interpretCreationPrompt(prompt: string, initial: Partial<Creatio
   for (const foreign of knownForeignRegions) if (text.includes(foreign)) foundRegions.push(foreign);
   let region = foundRegions.length === 1 ? foundRegions[0] : '';
   if (region) {
-    const district = normalized.match(new RegExp(`(?:^|[^가-힣])${region}\\s+([가-힣]{1,8}(?:구|군))(?=에서|에|로|의|은|는|을|를|과|와|[\\s,.!?]|$)`))?.[1];
-    // Preserve an explicitly written district, while ordinary words such as 친구 are not districts.
-    if (district && !['친구', '식구', '가구', '누구', '욕구', '탐구', '연구', '지구', '농구', '축구', '야구', '배구', '정구', '탁구'].includes(district)) region += ` ${district}`;
-    if (initial.purpose === 'GROUP' || purpose === 'GROUP') {
-      const root = foundRegions[0];
-      const locality = normalized.match(new RegExp(`(?:^|[^가-힣])${root}\\s+((?:[가-힣0-9·.]{1,18}(?:시|군|구)\\s+){0,2})([가-힣0-9·.]{1,24}(?:동|읍|면))(?=에서|에|로|의|은|는|을|를|과|와|까지|[\\s,.!?]|$)`));
-      if (locality && !/^(?:친구|식구|누구)\s/.test(locality[1])) region = `${root} ${locality[1]}${locality[2]}`.replace(/\s+/g, ' ').trim();
-    }
+    const locality = requestedPlanningLocality(normalized, region);
+    if (locality.labels.length) region = [region, ...locality.labels].join(' ');
+    if (locality.issue) notes.push(locality.issue);
   }
   if (foundRegions.length > 1) notes.push('지역이 여러 곳이에요. 이번 일정의 지역을 한 곳으로 확인해 주세요.');
   const exactDates = [...text.matchAll(/\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)|(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/g)]
@@ -141,7 +137,6 @@ export function interpretCreationPrompt(prompt: string, initial: Partial<Creatio
   const nights = text.match(/(\d{1,2})\s*박\s*(\d{1,2})\s*일/);
   const duration = text.match(/(?:^|\s)(\d{1,2})\s*일(?:\s*(?:일정|동안|여행|정도)|\s*$)/);
   let dayCount = nights ? Number(nights[2]) : duration ? Number(duration[1]) : undefined;
-  if (nights && Number(nights[1]) + 1 !== Number(nights[2])) notes.push('숙박일과 여행 일수가 맞는지 확인해 주세요.');
   if (dayCount !== undefined && (dayCount < 1 || dayCount > 7)) notes.push('한 번에 1~7일 범위의 초안을 만들 수 있어요.');
   const peopleMatch = text.match(/(\d{1,3})\s*명/) || text.match(/(\d{1,3})\s*인(?!당)(?=\s*(?:가족|일행|이서|끼리|함께|참여|모임|여행|$))/);
   const writtenPeople = text.match(/(?:^|[^가-힣])(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*명(?=\s|이|과|은|는|씩|[,.!?]|$)/)?.[1];
@@ -179,9 +174,16 @@ export function interpretCreationPrompt(prompt: string, initial: Partial<Creatio
   return result;
 }
 
+export function validateCreationPromptConflicts(brief: Pick<CreationBrief, 'purpose' | 'prompt' | 'region'>): string[] {
+  const night = brief.purpose === 'TRIP' ? contradictoryNightCount(brief.prompt) : '';
+  const locality = brief.region ? requestedPlanningLocality(brief.prompt, rootRegion(brief.region)).issue : '';
+  return [night, locality].filter(Boolean);
+}
+
 function briefIssues(brief: CreationBrief): string[] {
   const issues: string[] = [];
   if (!purposeValues.includes(brief.purpose)) issues.push('만들 항목을 확인해 주세요.');
+  issues.push(...validateCreationPromptConflicts(brief));
   if (!normalizedRegion(brief.region) && brief.locationUndecided !== true) issues.push('지역을 먼저 선택해 주세요.');
   if (brief.date && !validDate(brief.date)) issues.push('시작 날짜를 확인해 주세요.');
   if (brief.endDate && !validDate(brief.endDate)) issues.push('종료 날짜를 확인해 주세요.');
@@ -240,7 +242,9 @@ export function refreshCreationPlan(brief: CreationBrief, plan: CreationPlan, pl
   if (brief.locationUndecided && !plan.placeIds.length) return { ...plan, placeIds: [], days: plan.days.map(day => ({ day: day.day, placeIds: [] })),
     explanation: ['장소를 나중에 정하기로 선택한 일정 초안이에요.', '활동 내용과 날짜를 먼저 정하고 장소는 만든 뒤 직접 추가해 주세요.'],
     unknowns: ['만날 장소와 방문 순서가 아직 정해지지 않았어요.', ...(!brief.date ? ['시작 날짜가 정해지지 않았어요.'] : [])] };
+  const unverified = unverifiedPlanningConditions(brief.prompt);
   const unknowns = ['영업일·운영 시간·이용 요금·예약 가능 여부는 방문 전에 확인해 주세요.', '실제 이동 경로와 시간은 지도에서 확인해야 해요.'];
+  if (unverified.length) unknowns.push(`등록 자료에서 확인되지 않은 조건이에요. ${unverified.join(' · ')}`);
   if (!brief.date) unknowns.push('시작 날짜가 정해지지 않았어요.');
   if (brief.transport === 'UNSET') unknowns.push('이동 수단이 정해지지 않았어요.');
   if (brief.budgetPerPerson !== undefined) unknowns.push(`1인 예산 ${brief.budgetPerPerson.toLocaleString('ko-KR')}원 안에 드는지는 가격 확인이 필요해요.`);

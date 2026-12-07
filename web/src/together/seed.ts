@@ -1,13 +1,17 @@
 import type { Journey, Place } from '../data';
 import { copyJourneyForGroup, createEmptyState, roomIdForActivity, roomIdForGroup, type TogetherState } from './model.ts';
 import { createDiscoveryCatalog, DISCOVERY_CATALOG_VERSION } from './discoveryExamples.ts';
+import { koreaDay, shiftDay } from './discovery.ts';
 import { exampleGroupPhoto } from './groupPhotoAssets.ts';
 import { exampleMemberAvatar } from './exampleMemberAvatars.ts';
 import { addReviewDemoMessages } from './reviewDemoMessages.ts';
 import { addFamilyBoardReviewPhotos, addFamilyBoardReviewReplies, addReviewDemoPosts } from './reviewDemoPosts.ts';
 import { readAlbumMedia } from './albumComments.ts';
+import { MOA_CHAT_EXAMPLE_MESSAGES } from './chatSummaryExample.ts';
 
 export const TOGETHER_REVIEW_MEMBER_ID = 'spotlog-local-review-member';
+export const REPORT_COMPANY_APPOINTMENT_ID = 'report-company-appointment';
+const reportCompanyGroupId = 'report-company-room';
 /** Fictional review members and conversations; group covers use synthetic activity photographs. */
 export function createSeedState(viewerId: string, name: string, places: Place[]): TogetherState {
   const state = createEmptyState(viewerId, name);
@@ -69,6 +73,53 @@ export function createSeedState(viewerId: string, name: string, places: Place[])
   selected.filter(place => place.image).slice(0, 3).forEach((place, index) => state.media.push({ id: `family-photo-${index}`, groupId: 'family-busan', activityId: 'family-past', authorId: viewerId, url: place.image, kind: 'PHOTO', caption: `${place.name} · 기존 장소 사진으로 보는 앨범 예시`, createdAt: time(index) }));
   state.readCursors[activityRoom] = time(15);
   return hydrateReviewDemoContent(state, viewerId, places, now);
+}
+
+export function createReportGroupSeed(viewerId: string, name: string, places: Place[]): TogetherState {
+  const state = createSeedState(viewerId, name, places);
+  if (viewerId !== TOGETHER_REVIEW_MEMBER_ID) return state;
+  const now = Date.now();
+  const minutesAgo = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
+  state.messages.push(...MOA_CHAT_EXAMPLE_MESSAGES.map((source, index) => ({ ...source, createdAt: minutesAgo(20 - index) })));
+  state.readCursors[roomIdForActivity('family-next')] = minutesAgo(21);
+  return hydrateReportEnterpriseAppointment(state, viewerId);
+}
+
+/** A private fictional appointment in the same room and search schema as customer appointments. */
+export function hydrateReportEnterpriseAppointment(state: TogetherState, viewerId: string, now = new Date()): TogetherState {
+  if (viewerId !== TOGETHER_REVIEW_MEMBER_ID || !state.members.some(member => member.id === viewerId)
+    || state.groups.some(group => group.id === reportCompanyGroupId)
+    || state.activities.some(activity => activity.id === REPORT_COMPANY_APPOINTMENT_ID)) return state;
+  const next = structuredClone(state);
+  const room = roomIdForActivity(REPORT_COMPANY_APPOINTMENT_ID);
+  const date = shiftDay(koreaDay(now), 7);
+  const staff = ['민서', '서준', '지은', '도현', '유나', '하준', '채영'].map((name, index) => ({ id: `report-company-member-${index + 1}`, name }));
+  const members = [viewerId, ...staff.map(person => person.id)];
+  const title = '부산 고객 방문';
+  const meetingPoint = '해운대역 3번 출구';
+  next.members.push(...staff);
+  next.groups.push({
+    id: reportCompanyGroupId, name: title, kind: 'FRIENDS', region: '부산', introduction: '고객 방문을 준비하는 예시 약속이에요.',
+    cover: '', spaceType: 'ACTIVITY', sourceKind: 'EXAMPLE', visibility: 'PRIVATE', ownerId: viewerId,
+    memberIds: members, managerIds: [], archived: false, promotionPublished: false,
+  });
+  next.activities.push({
+    id: REPORT_COMPANY_APPOINTMENT_ID, groupId: reportCompanyGroupId, kind: 'MEETUP', title, date, endDate: date,
+    startTime: '15:00', endTime: '20:00', meetingPoint, description: '보고서의 8인 고객 방문 예시예요. 18:00에 단체 식사하는 일정입니다.',
+    status: 'PLANNED', leadId: viewerId, editorIds: [], participants: Object.fromEntries(members.map(id => [id, 'JOINED'])),
+    arrivedIds: [], revision: 1,
+  });
+  const chat: Array<[string, string]> = [
+    [staff[0].id, '처음에는 오후 2시에 해운대역에서 모이는 걸로 제안했어요. 고객 도착 시간을 보고 다시 정해요.'],
+    [viewerId, '고객 도착 시간을 확인했어요. 해운대역 3번 출구에서 오후 3시에 만나는 걸로 확정해요.'],
+    [staff[2].id, '참석 인원은 8명이에요. 18:00 단체 식사에 채식 메뉴 1인분이 가능한지 확인이 필요해요.'],
+    [staff[0].id, '마린 테이블의 예시 견적을 일정에 반영했어요. 실제 예약이나 결제는 진행하지 않았어요.'],
+    [staff[1].id, '고객용 자료 8부와 발표용 HDMI 어댑터는 제가 챙길게요.'],
+    [staff[3].id, '비가 오면 실내 방문으로 바꿀 수 있는지 제가 확인할게요.'],
+  ];
+  next.messages.push(...chat.map(([authorId, body], index) => ({ id: `report-company-chat-${index + 1}`, roomId: room,
+    authorId, body, createdAt: new Date(now.getTime() - (14 - index) * 60_000).toISOString() })));
+  return next;
 }
 
 /** Install the fictional conversations and reviews once, in existing private review rooms. */

@@ -15,7 +15,7 @@ type Props = {
   roster?: readonly SettlementMember[];
   preferredPayerId?: string;
   canEdit: boolean;
-  demoReceipt?: boolean;
+  demoReceipt?: boolean | string;
   onSave: (ledger: SettlementLedger) => boolean;
 };
 
@@ -73,7 +73,7 @@ function SettingsEditor({ ledger, onCommit, onCancel }: {
 function ExpenseEditor({ members, current, preferredPayerId, demoReceipt, onCommit, onCancel }: {
   members: readonly SettlementMember[]; current?: SettlementExpense;
   preferredPayerId?: string;
-  demoReceipt?: boolean;
+  demoReceipt?: boolean | string;
   onCommit: (expense: SettlementExpense) => void; onCancel: () => void;
 }) {
   const active = members.filter(currentMember);

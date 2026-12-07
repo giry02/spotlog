@@ -53,7 +53,7 @@ function fixture(path,exportName,deps,initialProps,endpoint='/api/planning-ai') 
 
 function assistantFixture({endpoint='',select=()=>null,scope='trip:first:day1'}={}) {
   const places=[place('바다 카페'),place('동백 식당','FOOD'),{...place('개인 카페'),personal:true}],calls=[];
-  const deps={'./BottomSheet':{BottomSheet:'BottomSheet'},'./homeDiscovery':homeDiscovery,'./interestCollectionStore':{interestKindLabels},'./placeAssistantModel':assistantModel,'./placeSearchPresentation':presentation,
+  const deps={'./BottomSheet':{BottomSheet:'BottomSheet'},'./reportSample':{reportSampleMode:false},'./homeDiscovery':homeDiscovery,'./interestCollectionStore':{interestKindLabels},'./placeAssistantModel':assistantModel,'./placeSearchPresentation':presentation,
     './planningAiService':{configuredPlanningAiEndpoint,requestPlaceAi:async(...args)=>{calls.push(args);return{placeIds:['바다 카페']};}}};
   const props={active:true,inline:true,places,initialRegion:'부산',initialPrompt:'부산 해운대 바다 카페',onClose(){},onOpenPlace(){},selection:{scopeKey:scope,contextLabel:'내 여행 · DAY 1',label:'DAY 1에 담기',onSelect:select}};
   return{app:fixture('../src/PlaceAssistantSheet.tsx','default',deps,props,endpoint),calls,places,props};

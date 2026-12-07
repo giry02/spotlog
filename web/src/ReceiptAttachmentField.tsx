@@ -8,7 +8,7 @@ interface ReceiptAttachmentFieldProps {
   value?: SettlementReceipt;
   onChange: (receipt?: SettlementReceipt) => void;
   disabled?: boolean;
-  demoReceipt?: boolean;
+  demoReceipt?: boolean | string;
   onRecognizedTotal?: (amount: number) => void;
 }
 
@@ -65,7 +65,7 @@ export default function ReceiptAttachmentField({ value, onChange, disabled = fal
 
   async function loadDemoReceipt() {
     await attach(async () => {
-      const response = await fetch(import.meta.env.BASE_URL + 'demo/settlement-receipt-busan.png');
+      const response = await fetch(typeof demoReceipt === 'string' ? demoReceipt : import.meta.env.BASE_URL + 'demo/settlement-receipt-busan.png');
       if (!response.ok) throw new Error('시연 영수증을 불러오지 못했어요.');
       return new File([await response.blob()], 'settlement-receipt-busan.png', { type: 'image/png' });
     });

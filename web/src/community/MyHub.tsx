@@ -36,6 +36,7 @@ export interface MyHubProps {
   onOpenOwnGroupRecord?: (target: MyOwnRecordTarget) => void;
   onCalendar: () => void;
   onCreateAppointment: () => void;
+  onOpenEnterprise?: () => void;
   onCreateTravel: () => void;
   myRegionLabel?: string;
   onManageMyRegions?: () => void;
@@ -63,7 +64,7 @@ function MyGroupRow({ item, userId, onOpen }: { item: MyGroupDirectoryItem; user
 }
 
 /** One personal root; account, calendar and existing editors keep their own detail screens. */
-export function MyHub({ state, userId, userName, plans, journals, onActivity, onGroup, onFindGroups, onPlan, onJournal, onLogin, onInvites, onTrash, onPersonalLibrary, onAccount, onEditGroupProfiles, onOpenOwnGroupRecords, onOpenOwnGroupRecord, onCalendar, onCreateAppointment, onCreateTravel, myRegionLabel, onManageMyRegions, section: suppliedSection, onSectionChange }: MyHubProps) {
+export function MyHub({ state, userId, userName, plans, journals, onActivity, onGroup, onFindGroups, onPlan, onJournal, onLogin, onInvites, onTrash, onPersonalLibrary, onAccount, onEditGroupProfiles, onOpenOwnGroupRecords, onOpenOwnGroupRecord, onCalendar, onCreateAppointment, onOpenEnterprise, onCreateTravel, myRegionLabel, onManageMyRegions, section: suppliedSection, onSectionChange }: MyHubProps) {
   const [localSelection, setLocalSelection] = useState<{ owner: string; section: MySection }>({ owner: userId, section: 'schedule' });
   useEffect(() => { setLocalSelection({ owner: userId, section: 'schedule' }); }, [userId]);
   const section = myHubSection(suppliedSection ?? (localSelection.owner === userId ? localSelection.section : 'schedule'));
@@ -87,6 +88,7 @@ export function MyHub({ state, userId, userName, plans, journals, onActivity, on
       {onManageMyRegions && <button type="button" className="my-hub-area" onClick={onManageMyRegions}><MapPin size={20}/><span><strong>내 동네·위치 관리</strong><small>{myRegionLabel || '현재 위치로 동네를 정하고 모임을 찾아요'}</small></span><ChevronRight size={17}/></button>}
       {section === 'schedule' ? <>
         <div className="my-hub-tools"><button type="button" onClick={authenticated ? onCalendar : onLogin}><CalendarDays size={18}/>캘린더</button><button type="button" onClick={onCreateAppointment}><Plus size={18}/>약속 만들기</button></div>
+        {onOpenEnterprise && <button type="button" className="my-hub-utility" onClick={onOpenEnterprise}>기업 행사·단체 견적<ChevronRight size={16}/></button>}
         {!authenticated ? <div className="my-hub-empty"><CalendarDays size={26}/><strong>모임과 약속 일정을 모아봐요</strong><p>내 여행은 로그인 없이도 이 기기의 보관함에서 확인할 수 있어요.</p><button type="button" className="my-hub-text-action" onClick={() => setSection('travel')}>이 기기의 내 여행 보기<ChevronRight size={16}/></button></div> : <>
           {content.schedule.length ? <><div className="my-hub-section-heading"><h2>다가오는 일정</h2></div><div className="platform-row-list">{content.schedule.map(item => item.type === 'activity' && item.activity ? <ActivityRow key={`activity:${item.id}`} activity={item.activity} state={state} onOpen={() => onActivity(item.id)}/> : item.plan ? <PlanRow key={`plan:${item.id}`} plan={item.plan} onOpen={() => onPlan(item.id)}/> : null)}</div></> : <div className="my-hub-empty"><CalendarDays size={26}/><strong>예정된 일정이 없어요</strong><p>모임에서 정한 약속과 날짜를 정한 개인 여행이 여기에 모여요.</p></div>}
           {content.undatedActivities.length > 0 && <><div className="my-hub-section-heading"><h2>날짜를 정할 약속</h2></div>{content.undatedActivities.map(activity => <ActivityRow key={activity.id} activity={activity} state={state} onOpen={() => onActivity(activity.id)}/>)}</>}

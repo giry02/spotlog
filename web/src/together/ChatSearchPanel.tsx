@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { reportSampleMode } from '../reportSample';
 import { ChevronRight, Search, Sparkles, X } from 'lucide-react';
 import { BottomSheet } from '../BottomSheet';
 import { configuredChatAiEndpoint } from './chatAiSummary';
@@ -29,7 +30,7 @@ export default function ChatSearchPanel({ context, memory, onClose, onSource }: 
   const selection = chatSearchSelectionKey(session.question, session.filters);
   const ai = session.ai && projectChatSearchRequest(context, session.ai.request, session.question, session.filters) ? session.ai : undefined;
   let endpoint = '', endpointError = '';
-  try { endpoint = configuredChatAiEndpoint(); } catch { endpointError = 'AI 연결 주소를 확인하지 못했어요. 대화 검색은 계속 이용할 수 있어요.'; }
+  try { if (!reportSampleMode) endpoint = configuredChatAiEndpoint(); } catch { endpointError = 'AI 연결 주소를 확인하지 못했어요. 대화 검색은 계속 이용할 수 있어요.'; }
   let matches: ReturnType<typeof selectChatSearchMessages> = [], filterError = '';
   try { matches = selectChatSearchMessages(context, session.query, session.filters); }
   catch (reason) { filterError = reason instanceof Error ? reason.message : '검색 조건을 확인해 주세요.'; }

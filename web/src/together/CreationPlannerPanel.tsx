@@ -8,7 +8,7 @@ import AppointmentPlaceSearch from '../community/AppointmentPlaceSearch';
 import { publicPlaceRegion } from '../homeDiscovery';
 import { configuredPlanningAiEndpoint, PLANNING_AI_CANDIDATE_LIMIT, requestGroupDraftAi, requestTripDraftAi } from '../planningAiService';
 import { topicOptions } from './discovery';
-import { creationBriefTopics, creationCatalogPlaces, creationCatalogRegions, interpretCreationPrompt, refreshCreationPlan, validateCreationBrief, validateCreationPlan, type CreationBrief, type CreationGroupDraft, type CreationPlan, type CreationPurpose } from './creationPlanner';
+import { creationBriefTopics, creationCatalogPlaces, creationCatalogRegions, interpretCreationPrompt, refreshCreationPlan, validateCreationBrief, validateCreationPlan, validateCreationPromptConflicts, type CreationBrief, type CreationGroupDraft, type CreationPlan, type CreationPurpose } from './creationPlanner';
 import { completeCreationReview, creationPreviewCatalog, restoreCreationPreview, type CreationPreviewDraft } from './creationPreview';
 import { prepareQuickCreation, quickCreationStartDatePatch } from './quickCreation';
 import { selectCreationAiCandidates } from './creationAiCandidates';
@@ -23,6 +23,7 @@ export interface CreationPlannerPanelProps {
   initial?: Partial<CreationBrief>;
   initialPrompt?: string;
   initialName?: string;
+  initialSampleDraft?: boolean;
   allowedPurposes?: CreationPurpose[];
   submitLabel?: string;
   reviewOptions?: ReactNode;
@@ -42,7 +43,7 @@ const purposes: { id: CreationPurpose; label: string }[] = [
 const placeKinds: Record<Place['kind'], string> = { LANDMARK: '명소', FOOD: '음식점', CAFE: '카페', STAY: '숙소', SHOP: '쇼핑', LEISURE: '레저' };
 const kindNames: Record<CreationGroupDraft['kind'], string> = { FAMILY: '가족', FRIENDS: '친구', HOBBY: '취미·지역', GUIDE: '가이드' };
 const numberValue = (value: string) => value.trim() === '' ? undefined : Number(value);
-const planningEndpoint = configuredPlanningAiEndpoint(import.meta.env.VITE_PLANNING_AI_ENDPOINT);
+const configuredEndpoint = configuredPlanningAiEndpoint(import.meta.env.VITE_PLANNING_AI_ENDPOINT);
 const validCount = (value: number) => Number.isInteger(value) && value >= 1 && value <= 7;
 function dateCount(start: string, end: string): number | undefined {
   if (!start || !end) return undefined;
@@ -53,7 +54,8 @@ type AiSuggestion = { brief: CreationBrief; plan: CreationPlan | null; groupDraf
 type DayChange = { count: number; patch: Partial<CreationBrief> };
 
 /** One click produces a page-memory draft. Only the explicit final save invokes the parent. */
-export default function CreationPlannerPanel({ places, initial, initialPrompt = '', initialName, allowedPurposes, submitLabel, reviewOptions, cancelLabel = '취소', previewOnly = false, onLoginRequired, resumeDraft, resumeLocalDraft, onDraftChange, onReview, onCancel }: CreationPlannerPanelProps) {
+export default function CreationPlannerPanel({ places, initial, initialPrompt = '', initialName, initialSampleDraft = false, allowedPurposes, submitLabel, reviewOptions, cancelLabel = '취소', previewOnly = false, onLoginRequired, resumeDraft, resumeLocalDraft, onDraftChange, onReview, onCancel }: CreationPlannerPanelProps) {
+  const planningEndpoint = initialSampleDraft ? '' : configuredEndpoint;
   const availablePlaces = useMemo(() => previewOnly ? creationPreviewCatalog(places) : places, [places, previewOnly]);
   const choices = purposes.filter(item => !allowedPurposes || allowedPurposes.includes(item.id));
   const [context] = useState(() => Object.fromEntries(Object.entries(initial ?? {}).filter(([, value]) => value !== '' && value !== undefined)) as Partial<CreationBrief>);
@@ -64,13 +66,15 @@ export default function CreationPlannerPanel({ places, initial, initialPrompt = 
     // The same-account editor keeps even invalid values for correction and the full 2,000-character note.
     return { ...checked, brief: structuredClone(resumeLocalDraft.brief), groupDraft: resumeLocalDraft.groupDraft && structuredClone(resumeLocalDraft.groupDraft) };
   });
-  const [phase, setPhase] = useState<'INPUT' | 'DRAFT'>(restored ? 'DRAFT' : resumeLocalDraft?.phase ?? 'INPUT');
+  const [sample] = useState(() => initialSampleDraft && !restored && !resumeLocalDraft && context.purpose
+    ? prepareQuickCreation({ purpose: context.purpose, prompt: initialPrompt, preferPromptRegion: true }, availablePlaces) : null);
+  const [phase, setPhase] = useState<'INPUT' | 'DRAFT'>(restored || sample ? 'DRAFT' : resumeLocalDraft?.phase ?? 'INPUT');
   const [prompt, setPrompt] = useState(restored?.brief.prompt ?? resumeLocalDraft?.prompt ?? (initialPrompt || initial?.prompt || ''));
-  const [brief, setBrief] = useState<CreationBrief>(() => restored?.brief ?? resumeLocalDraft?.brief ?? interpretCreationPrompt(initialPrompt || initial?.prompt || '', {
+  const [brief, setBrief] = useState<CreationBrief>(() => restored?.brief ?? resumeLocalDraft?.brief ?? sample?.brief ?? interpretCreationPrompt(initialPrompt || initial?.prompt || '', {
     ...context, purpose: choices.some(item => item.id === context.purpose) ? context.purpose : choices[0]?.id ?? 'MEETUP',
   }));
-  const [plan, setPlan] = useState<CreationPlan | null>(restored?.plan ?? null);
-  const [groupDraft, setGroupDraft] = useState<CreationGroupDraft | undefined>(restored?.groupDraft);
+  const [plan, setPlan] = useState<CreationPlan | null>(restored?.plan ?? sample?.plan ?? null);
+  const [groupDraft, setGroupDraft] = useState<CreationGroupDraft | undefined>(restored?.groupDraft ?? sample?.groupDraft);
   const [activeDay, setActiveDay] = useState(1);
   const [pendingDays, setPendingDays] = useState<DayChange | null>(null);
   const [picker, setPicker] = useState<{ day: number; replaceId?: string; asVenue?: boolean } | null>(null);
@@ -121,6 +125,8 @@ export default function CreationPlannerPanel({ places, initial, initialPrompt = 
     ? [...validateCreationBrief(brief), ...groupLocalityIssues(parseGroupLocality(groupDraft?.region || brief.region)), ...(!groupDraft?.name.trim() ? ['모임 이름을 입력해 주세요.'] : []), ...(!groupDraft?.introduction.trim() ? ['모임 소개를 입력해 주세요.'] : [])]
     : [...(plan ? validateCreationPlan(brief, plan, availablePlaces) : ['일정 초안을 다시 확인해 주세요.']), ...(brief.startTime && !brief.date ? ['시작 시각을 정하려면 날짜도 함께 정해 주세요.'] : [])];
   const uniqueIssues = [...new Set(issues)];
+  const requestNotes = phase === 'DRAFT' ? interpretCreationPrompt(brief.prompt, { purpose: brief.purpose }).notes.split('\n').filter(Boolean)
+    .filter(note => !brief.date || !note.includes('연도까지')) : [];
   const missingDate = phase === 'DRAFT' && !isGroup && !brief.date && Boolean(brief.startTime);
   const cancelModel = () => { requestRef.current?.abort(); requestRef.current = null; setModelPending(false); };
   const invalidateModel = () => { cancelModel(); setSuggestion(null); setError(''); };
@@ -134,6 +140,8 @@ export default function CreationPlannerPanel({ places, initial, initialPrompt = 
   const makeDraft = (locationChoice = false) => {
     invalidateModel();
     const next = prepareQuickCreation({ purpose: brief.purpose, prompt, name: initialName, initial: context, preferPromptRegion: true }, availablePlaces);
+    const conflicts = validateCreationPromptConflicts(next.brief);
+    if (conflicts.length) { setError(conflicts.join(' ')); return null; }
     if (locationChoice && next.plan) {
       next.brief = { ...next.brief, locationUndecided: true };
       next.plan = refreshCreationPlan(next.brief, { ...next.plan, placeIds: [], days: next.plan.days.map(row => ({ ...row, placeIds: [] })) }, availablePlaces);
@@ -150,7 +158,7 @@ export default function CreationPlannerPanel({ places, initial, initialPrompt = 
       setPicker(null); setVenueAssistantOpen(false);
       return;
     }
-    if (phase === 'INPUT') makeDraft(true);
+    if (phase === 'INPUT' && !makeDraft(true)) return;
     setSearch(''); setPlaceKind('ALL');
     setPicker(mode === 'manual' ? { day: 1, asVenue: true } : null);
     setVenueAssistantOpen(mode === 'assistant');
@@ -378,6 +386,7 @@ export default function CreationPlannerPanel({ places, initial, initialPrompt = 
   return <section className="creation-planner cplan-quick" aria-label="간단하게 모임과 일정 만들기">
     <div className="cplan-top" ref={headingRef}>
       <div className="cplan-quick-heading"><h3>{phase === 'INPUT' ? isGroup ? '어떤 모임을 만들까요?' : isTrip ? '어떤 여행을 떠날까요?' : '어떤 약속을 만들까요?' : '작성 중인 초안'}</h3>{phase === 'INPUT' && <p>한 줄만 적거나 비워 두고 시작해요.</p>}</div>
+      {initialSampleDraft && phase === 'DRAFT' && <p className="cplan-note">예시 요청 · {brief.prompt} <button type="button" onClick={() => { setPhase('INPUT'); setError(''); }}>요청 바꾸기</button></p>}
       {restored && phase === 'DRAFT' && <p className="cplan-note">{resumeDraft ? '로그인 전에 만든 초안이에요. 내용을 확인한 뒤 저장해 주세요.' : '작성하던 초안을 이어서 고칠 수 있어요.'}</p>}
     </div>
     <datalist id={regionId}>{regionOptions.map(region => <option value={region} key={region}/>)}</datalist>
@@ -420,6 +429,12 @@ export default function CreationPlannerPanel({ places, initial, initialPrompt = 
             <div className="cplan-two"><label>시작 시각 · 선택<input type="time" value={brief.startTime} onChange={event => updateBrief({ startTime: event.target.value })}/></label><label>예상 인원 · 선택<input type="number" min="1" max="300" value={brief.people ?? ''} placeholder="미정" onChange={event => updateBrief({ people: numberValue(event.target.value) })}/></label></div>
             <div className="cplan-two"><label>이동 수단<select value={brief.transport} onChange={event => updateBrief({ transport: event.target.value as CreationBrief['transport'] })}><option value="UNSET">미정</option><option value="WALK">도보</option><option value="PUBLIC">대중교통</option><option value="CAR">자동차</option></select></label>{choices.filter(item => item.id !== 'GROUP').length > 1 && <label>일정 종류<select value={brief.purpose} onChange={event => changePurpose(event.target.value as CreationPurpose)}>{choices.filter(item => item.id !== 'GROUP').map(item => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label>}</div>
           </div></details>}
+          {isGroup && groupDraft && initialSampleDraft && <div className="cplan-note">
+            {groupDraft.welcome && <p>{groupDraft.welcome}</p>}
+            {groupDraft.firstActivityIdea && <p>첫 활동 아이디어 · {groupDraft.firstActivityIdea}</p>}
+          </div>}
+          {requestNotes.length > 0 && <div className="cplan-validation" role="status"><strong>입력에서 확인할 내용</strong><ul>{requestNotes.map(note => <li key={note}>{note}</li>)}</ul></div>}
+          {!isGroup && brief.budgetPerPerson !== undefined && <p className="cplan-note">요청한 1인 예산 · {brief.budgetPerPerson.toLocaleString('ko-KR')}원</p>}
           {missingDate && <div className="cplan-change-confirm">
             <p>{brief.startTime}에 시작하려면 날짜를 정해 주세요.</p>
             {brief.purpose === 'TRIP' && <label>시작 날짜<input type="date" value={brief.date} onChange={event => changeStartDate(event.currentTarget.value)}/></label>}
@@ -443,7 +458,7 @@ export default function CreationPlannerPanel({ places, initial, initialPrompt = 
               <span className="cplan-order">{index + 1}</span><button type="button" className="cplan-icon" aria-label={`${place.name} 위로 이동`} disabled={index === 0} onClick={() => reorderPlace(id, -1)}><ArrowUp size={16}/></button><button type="button" className="cplan-icon" aria-label={`${place.name} 아래로 이동`} disabled={index === day.placeIds.length - 1} onClick={() => reorderPlace(id, 1)}><ArrowDown size={16}/></button>
               <details className="cplan-place-options"><summary aria-label={`${place.name} 편집`}>편집<ChevronDown size={15}/></summary><div><button type="button" onClick={() => { setPicker({ day: day.day, replaceId: id }); setSearch(''); }}>다른 장소</button>{plan.days.length > 1 && <label className="cplan-sr-only" htmlFor={`${regionId}-${id}`}>옮길 DAY</label>}{plan.days.length > 1 && <select id={`${regionId}-${id}`} aria-label={`${place.name} 옮길 DAY`} value={day.day} onChange={event => movePlace(id, Number(event.target.value))}>{plan.days.map(row => <option value={row.day} key={row.day}>DAY {row.day}</option>)}</select>}<button type="button" aria-label={`${place.name} 빼기`} onClick={() => removePlace(id)}><Trash2 size={16}/></button></div></details>
             </>}/> : <article key={id} className="cplan-invalid-place"><p>공개 정보가 바뀐 장소가 있어요. 다시 선택하거나 빼 주세요.</p><button type="button" onClick={() => removePlace(id)}>이 장소 빼기</button></article>;
-          }) : <div className="cplan-empty"><MapPin size={24}/><strong>장소는 나중에 정해도 괜찮아요.</strong><p>음식점·카페·숙소를 담으면 방문 순서로 이어져요.</p></div>}</div>
+          }) : <div className="cplan-empty"><MapPin size={24}/><strong>장소는 나중에 정해도 괜찮아요.</strong><p>{isTrip && brief.region && !plan.placeIds.length ? '자동으로 담긴 등록 장소가 없어요. 장소를 직접 고르거나 지역·조건을 바꿔 주세요.' : '음식점·카페·숙소를 담으면 방문 순서로 이어져요.'}</p></div>}</div>
           <button type="button" className="cplan-add-place" onClick={() => { setPicker({ day: day?.day ?? 1 }); setVenueAssistantOpen(false); setSearch(''); }}><Plus size={17}/>{isAppointment ? '방문 장소 더하기' : '장소 추가'}</button>
           {plan.placeIds.some(id => !catalogById.has(id)) && <div className="cplan-change-confirm"><p>지역이나 공개 정보가 바뀌었어요. 담은 장소를 유지한 채 확인 중이에요.</p><button type="button" onClick={clearPlaces}>담은 장소 비우고 장소 미정으로</button></div>}
           {picker && <section className="cplan-replace" aria-label="등록 장소 선택">
@@ -474,7 +489,7 @@ export default function CreationPlannerPanel({ places, initial, initialPrompt = 
 
         {!modelPending && !suggestion && aiTools}
 
-        {plan && <details className="cplan-unknowns"><summary>방문 전에 확인할 내용<ChevronDown size={17}/></summary><ul>{plan.unknowns.map((value, index) => <li key={index}>{value}</li>)}</ul></details>}
+        {plan && <details open={plan.unknowns.some(note => note.includes('등록 자료에서 확인되지 않은 조건')) || undefined} className="cplan-unknowns"><summary>방문 전에 확인할 내용<ChevronDown size={17}/></summary><ul>{plan.unknowns.map((value, index) => <li key={index}>{value}</li>)}</ul></details>}
         {!previewOnly && !isGroup && reviewOptions}
         <div className="cplan-save-summary"><strong>{isGroup ? '비공개 모임으로 시작해요.' : [brief.date || '날짜 미정', brief.startTime, brief.region || '지역 미정', brief.people ? `${brief.people}명` : '', plan?.placeIds.length ? `${plan.placeIds.length}곳` : '장소 미정'].filter(Boolean).join(' · ')}</strong><small>{previewOnly ? '로그인한 뒤 이 초안을 다시 확인하고 저장해요.' : isGroup ? '만든 뒤 필요한 사람을 초대하거나 홍보할 수 있어요.' : '아래 버튼을 누르면 이 내용으로 저장해요. 초대·참석·예약은 따로 진행해요.'}</small>{modelApplied && <small>AI 제안을 적용한 뒤 직접 확인 중이에요.</small>}</div>
         {uniqueIssues.length > 0 && <div className="cplan-validation" role="status"><strong>저장 전에 확인해 주세요.</strong><ul>{uniqueIssues.map(issue => <li key={issue}>{issue}</li>)}</ul></div>}
@@ -484,7 +499,7 @@ export default function CreationPlannerPanel({ places, initial, initialPrompt = 
     {completed && <p className="cplan-success" role="status">저장했어요.</p>}
     <div className="cplan-actions cplan-quick-actions">
       {onCancel && <button type="button" disabled={locked} onClick={() => { cancelModel(); onCancel(); }}>{cancelLabel}</button>}
-      <button type="button" className="cplan-primary" disabled={locked || modelPending || Boolean(pendingDays)} onClick={() => { if (phase === 'INPUT') { const next = makeDraft(isAppointment); if (startsWithAi) void askModel(next); } else void submit(); }}>{phase === 'INPUT' ? draftActionLabel : modelPending ? 'AI 제안 준비 중…' : completed ? '저장 완료' : busy ? '저장 중…' : finalLabel}{phase === 'DRAFT' && !busy && !completed && !modelPending && <Check size={17}/>}</button>
+      <button type="button" className="cplan-primary" disabled={locked || modelPending || Boolean(pendingDays)} onClick={() => { if (phase === 'INPUT') { const next = makeDraft(isAppointment); if (startsWithAi && next) void askModel(next); } else void submit(); }}>{phase === 'INPUT' ? draftActionLabel : modelPending ? 'AI 제안 준비 중…' : completed ? '저장 완료' : busy ? '저장 중…' : finalLabel}{phase === 'DRAFT' && !busy && !completed && !modelPending && <Check size={17}/>}</button>
     </div>
   </section>;
 }

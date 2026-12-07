@@ -1,6 +1,7 @@
 import type { Place, PlaceKind } from './data';
 import { publicPlaceRegion, type HomeRegionReference } from './homeDiscovery.ts';
 import { PLANNING_AI_CANDIDATE_LIMIT } from './planningAiService.ts';
+import { isInPlanningLocality, requestedPlanningLocality, requestedPlanningPlaceCount, unverifiedPlanningConditions } from './planningConditions.ts';
 
 export const placeAssistantPromptLimit = 240;
 export type PlaceAssistantKind = PlaceKind | 'ALL';
@@ -78,8 +79,10 @@ export function preparePlaceAssistant(input: PlaceAssistantInput, places: Readon
     || (districtRegions.length === 1 ? districtRegions[0] : '') || defaultRegion;
   const matchingDistricts = [...districtMentions].filter(([, owners]) => owners.has(region)).map(([district]) => district);
   const defaultDistrict = !manual && defaultRegion === region ? trimDistrictSuffix(input.initialDistrict?.trim() || '') : '';
-  const district = matchingDistricts.length === 1 ? matchingDistricts[0] : defaultDistrict;
-  const unverified = unverifiedRules.filter(([test]) => test.test(prompt)).map(([, label]) => label);
+  const locality = requestedPlanningLocality(prompt, region);
+  const district = locality.labels.map(trimDistrictSuffix).join(' ') || (matchingDistricts.length === 1 ? matchingDistricts[0] : defaultDistrict);
+  const unverified = unverifiedPlanningConditions(prompt, unverifiedRules.filter(([test]) => test.test(prompt)).map(([, label]) => label), true);
+  const count = requestedPlanningPlaceCount(prompt);
   const excluded = kinds.filter(({ words }) => excludeWord(prompt, words)).map(({ kind }) => kind);
   const inferred = kinds.filter(({ kind, words }) => !excluded.includes(kind) && new RegExp(words).test(prompt)).map(({ kind }) => kind);
   const requestedKinds: PlaceKind[] = input.kind && input.kind !== 'ALL' ? [input.kind] : inferred;
@@ -89,10 +92,12 @@ export function preparePlaceAssistant(input: PlaceAssistantInput, places: Readon
       : manual && regionMentions.length && !regionMentions.includes(manual) ? '선택한 지역과 문장에 적은 지역이 달라요. 한 곳으로 맞춰 주세요.'
         : !region ? '검색할 지역을 선택하거나 지역 이름을 문장에 적어 주세요.'
           : districtRegions.length && !districtRegions.includes(region) ? '적은 동네가 선택한 지역에 없어요. 지역을 다시 확인해 주세요.'
-            : matchingDistricts.length > 1 ? '문장에 나온 동네가 여러 곳이에요. 찾을 동네를 한 곳으로 좁혀 주세요.'
-              : requestedKinds.some(kind => excluded.includes(kind)) ? '선택한 종류가 문장에서는 제외됐어요. 종류를 다시 확인해 주세요.' : '';
+            : locality.issue || (!locality.labels.length && matchingDistricts.length > 1 ? '문장에 나온 동네가 여러 곳이에요. 찾을 동네를 한 곳으로 좁혀 주세요.'
+              : requestedKinds.some(kind => excluded.includes(kind)) ? '선택한 종류가 문장에서는 제외됐어요. 종류를 다시 확인해 주세요.' : count.issue);
   const eligiblePlaces = issue ? [] : indexed.filter(item => item.region === region
-    && (!district || districtTokens(item.place, item.region).includes(district)) && appliedKinds.includes(item.place.kind)).map(item => item.place);
+    && (locality.labels.length ? isInPlanningLocality(item.place, locality.labels)
+      : !district || districtTokens(item.place, item.region).includes(district))
+    && appliedKinds.includes(item.place.kind)).map(item => item.place);
   const descriptionTerms = descriptorTerms.filter(word => mentioned(prompt, word) && !excludeWord(prompt, escapeRegExp(word)));
   const matches = eligiblePlaces.map((place, index) => {
     const fields = normalize([place.name, place.hook, place.description, ...(place.tags ?? [])].filter(Boolean).join(' '));
@@ -103,7 +108,7 @@ export function preparePlaceAssistant(input: PlaceAssistantInput, places: Readon
   const best = matches.filter(match => match.exactName || descriptionTerms.length > 0 && match.terms.length === descriptionTerms.length);
   const exact = best.filter(match => match.exactName);
   const localMatches = exact.length ? exact : descriptionTerms.length ? best : matches;
-  return { prompt, region, district, requestedKinds, excluded, unverified, issue,
+  return { prompt, region, district, localityLabels: locality.labels, requestedKinds, excluded, unverified, issue,
     broadCatalog: !requestedKinds.length && !descriptionTerms.length && !exact.length && !excluded.length,
     missingDescriptions: !issue && eligiblePlaces.length > 0 && descriptionTerms.length > 0 && localMatches.length === 0,
     candidateIds: matches.sort((a, b) => Number(b.exactName) - Number(a.exactName) || b.terms.length - a.terms.length || a.index - b.index)

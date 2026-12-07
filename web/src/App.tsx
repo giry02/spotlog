@@ -197,12 +197,15 @@ import {
   type StoryBlock,
 } from './data';
 import { isNativeShell, notifyNavigationState, notifyReady, previewCreatorNotification, shareContent, subscribeNavigationCommands, subscribeNotificationStatus, subscribePreviewNotificationResult, updateNotificationPreferences } from './nativeBridge';
+import { customerStorage, reportDataMode, reportSampleMode } from './reportSample';
+import { createReviewAccountAdapter } from './reviewAccountService';
 
 const LazyPlaceAssistantSheet = lazy(() => import('./PlaceAssistantSheet'));
 const LazyTogetherApp = lazy(() => import('./together/TogetherApp'));
 const LazyInterestPlacesMap = lazy(() => import('./InterestPlacesMap'));
 const LazyPersonalTrip = lazy(() => import('./PersonalTrip').then(module => ({ default: module.PersonalTrip })));
 const TravelTourOperator = lazy(() => import('./community/TravelTourOperator'));
+const EnterpriseWorkspace = lazy(() => import('./enterprise/EnterpriseWorkspace'));
 const LazyStyleGuide = lazy(() => import('./StyleGuide').then(module => ({ default: module.StyleGuide })));
 
 function SectionLoading() {
@@ -226,7 +229,10 @@ function StyleGuide(props: ComponentProps<typeof LazyStyleGuide>) {
   return <Suspense fallback={<SectionLoading />}><LazyStyleGuide {...props} /></Suspense>;
 }
 
-type Tab = 'home' | 'travel' | 'chats' | 'my' | 'appointments' | 'records' | 'community' | 'discover' | 'places-ai' | 'together' | 'offline' | 'trips' | 'saved' | 'profile' | 'photo-stories' | 'style-guide' | 'error' | 'errors';
+type EnterpriseRoute = 'company-event' | 'group-quotes' | 'company-settlement';
+const isEnterpriseRoute = (value: unknown): value is EnterpriseRoute =>
+  value === 'company-event' || value === 'group-quotes' || value === 'company-settlement';
+type Tab = 'home' | 'travel' | 'chats' | 'my' | 'appointments' | 'records' | 'community' | 'discover' | 'places-ai' | 'together' | 'offline' | 'trips' | 'saved' | 'profile' | 'photo-stories' | 'style-guide' | 'error' | 'errors' | EnterpriseRoute;
 type PlaceView = 'VIDEO' | 'GUIDE' | 'PHOTO';
 type BrowsePlaceKind = PlaceKind | 'ALL';
 const browsePlaceKinds: BrowsePlaceKind[] = ['ALL', 'LANDMARK', 'FOOD', 'CAFE', 'STAY', 'SHOP', 'LEISURE'];
@@ -259,7 +265,7 @@ interface PhotoStorySample {
 
 type HomeTopic = 'recommended' | 'places' | 'groups' | 'trips';
 interface DiscoveryMemory { region: string; query: string; view: DiscoveryHomeView; purpose?: DiscoveryPurpose; useMyRegion?: boolean; travelRegion?: string; travelQuery?: string; duration?: HomeTravelDuration; travelDuration?: HomeTravelDuration }
-function myRegionsStorage() { try { return window.localStorage; } catch { return null; } }
+function myRegionsStorage() { try { return customerStorage(); } catch { return null; } }
 interface HomeViewMemory { placeKind: PlaceKind | 'ALL'; region?: string; query?: string; groupRegion: { value: string }; recommendationId?: string; guideId?: string }
 
 interface SpotlogNavigationState {
@@ -528,13 +534,13 @@ const matchesDestination = (destination: string, values: Array<string | undefine
   const query = destination.trim().toLocaleLowerCase('ko-KR');
   return !query || values.filter(Boolean).join(' ').toLocaleLowerCase('ko-KR').includes(query);
 };
-const isTogetherRoute = (value: unknown): boolean => typeof value === 'string' && /^(?:together(?:-(?:find|picks|oneoff|plan(?:-trip(?:-draft)?|-group)?|calendar|tasks|invites|shares|share-[A-Za-z0-9_-]+))?|group(?:-invite|board|album)?-[A-Za-z0-9_-]+|activity-[A-Za-z0-9_-]+|groupchat-[A-Za-z0-9_-]+|activitychat-[A-Za-z0-9_-]+|groupsummary-[A-Za-z0-9_-]+|activitysummary-[A-Za-z0-9_-]+|visit-guide-[a-f0-9]{64})$/.test(value);
+const isTogetherRoute = (value: unknown): boolean => typeof value === 'string' && /^(?:together(?:-(?:find|picks|oneoff|plan(?:-trip(?:-draft)?|-group)?|calendar|tasks|invites|shares|share-[A-Za-z0-9_-]+))?|group(?:-invite|board|album)?-[A-Za-z0-9_-]+|activity-[A-Za-z0-9_-]+|groupchat-[A-Za-z0-9_-]+|activitychat-[A-Za-z0-9_-]+|groupsummary-[A-Za-z0-9_-]+|activitysummary-[A-Za-z0-9_-]+|activitysettlement-[A-Za-z0-9_-]+|visit-guide-[a-f0-9]{64})$/.test(value);
 const isSpotlogNavigationState = (value: unknown): value is SpotlogNavigationState => {
   if (!value || typeof value !== 'object') return false;
   const state = value as Partial<SpotlogNavigationState>;
   return state.spotlog === true
     && typeof state.depth === 'number'
-    && ['home', 'travel', 'chats', 'my', 'appointments', 'records', 'community', 'discover', 'places-ai', 'together', 'offline', 'trips', 'saved', 'profile', 'photo-stories', 'error', ...(import.meta.env.DEV ? ['style-guide', 'errors'] : [])].includes(String(state.tab))
+    && (isEnterpriseRoute(state.tab) || ['home', 'travel', 'chats', 'my', 'appointments', 'records', 'community', 'discover', 'places-ai', 'together', 'offline', 'trips', 'saved', 'profile', 'photo-stories', 'error', ...(import.meta.env.DEV ? ['style-guide', 'errors'] : [])].includes(String(state.tab)))
     && (state.tab !== 'error' || isErrorKind(state.errorKind))
     && (state.tab !== 'together' || state.togetherRoute == null || isTogetherRoute(state.togetherRoute))
     && ['VIDEO', 'GUIDE', 'PHOTO'].includes(String(state.placeView))
@@ -574,6 +580,7 @@ const navigationStateFromHash = (): SpotlogNavigationState => {
   const { screen, error } = readErrorRoute(window.location.hash);
   const base: SpotlogNavigationState = { spotlog: true, depth: 0, tab: 'home', placeView: 'GUIDE', placeKind: 'ALL', journeyId: null, templateId: null, editorId: null };
   if (error !== undefined) return { ...base, tab: 'error', errorKind: error };
+  if (isEnterpriseRoute(screen)) return { ...base, tab: screen };
   if (screen === 'tour-operator') return { ...base, tab: 'travel', travelSection: 'operator' };
   if (screen === 'travel-tours') return { ...base, tab: 'travel', travelSection: 'tours' };
   if (isTravelRootRoute(screen)) return { ...base, tab: 'travel' };
@@ -673,8 +680,8 @@ function useManualHomeCarousel(ids: string[], memory: HomeViewMemory, key: 'reco
 }
 
 const localRepository = createLocalRepository({
-  getItem: (key: string) => window.localStorage.getItem(key),
-  setItem: (key: string, value: string) => window.localStorage.setItem(key, value),
+  getItem: (key: string) => customerStorage().getItem(key),
+  setItem: (key: string, value: string) => customerStorage().setItem(key, value),
 } as Storage);
 
 function useLocalState<T>(key: string, read: () => T): [T, (action: T | ((current: T) => T)) => boolean] {
@@ -692,8 +699,9 @@ function useLocalState<T>(key: string, read: () => T): [T, (action: T | ((curren
 }
 
 const publicPlaceBaseline = placeCatalog.map(place => ({ ...place, photos: getPlacePhotos(place, true) }));
+const reportAccount = reportSampleMode ? createReviewAccountAdapter(null, { initiallySignedIn: true }) : undefined;
 
-export default function App({ accountAdapter }: { accountAdapter?: SocialAccountAdapter } = {}) { useConsumerDensity(); return <LocaleProvider><AccountProvider adapter={accountAdapter}><CustomerErrorBoundary><PublicReviewProvider baseline={publicPlaceBaseline}><SpotlogApp /></PublicReviewProvider></CustomerErrorBoundary></AccountProvider></LocaleProvider>; }
+export default function App({ accountAdapter }: { accountAdapter?: SocialAccountAdapter } = {}) { useConsumerDensity(); return <LocaleProvider><AccountProvider adapter={accountAdapter ?? reportAccount}><CustomerErrorBoundary><PublicReviewProvider baseline={publicPlaceBaseline}><SpotlogApp /></PublicReviewProvider></CustomerErrorBoundary></AccountProvider></LocaleProvider>; }
 
 type PlaceUseSelection = { ids: string[]; source: 'catalog' | 'saved' };
 type PlaceUseRequest = { selection: PlaceUseSelection; owner: string; sharing?: boolean };
@@ -704,11 +712,11 @@ function SpotlogApp() {
   const { locale } = useLocale();
   const publicReview = usePublicReview(), placeCatalog = publicReview.catalog;
   const togetherViewer = account.session.state === 'SIGNED_IN' ? { id: account.session.user.id, name: account.session.user.displayName } : null;
-  const togetherRepository = useMemo(() => createTogetherRepository(togetherViewer?.id ?? '', togetherViewer?.name ?? '', placeCatalog), [togetherViewer?.id]);
+  const togetherRepository = useMemo(() => createTogetherRepository(togetherViewer?.id ?? '', togetherViewer?.name ?? '', placeCatalog, reportDataMode ? customerStorage() : undefined), [togetherViewer?.id]);
   const togetherState = useSyncExternalStore(togetherRepository.subscribe, togetherRepository.getSnapshot, togetherRepository.getSnapshot);
   useEffect(() => {
     if (!togetherViewer?.id) return;
-    const reconcile = () => { try { reconcileVisitGuidePublicStore(togetherRepository.getSnapshot(), placeCatalog, createVisitGuidePublicStore(window.localStorage)); } catch { showToast('방문 안내 링크를 갱신하지 못했어요. 방문 안내에서 공유 상태를 확인해 주세요.'); } };
+    const reconcile = () => { try { reconcileVisitGuidePublicStore(togetherRepository.getSnapshot(), placeCatalog, createVisitGuidePublicStore(customerStorage())); } catch { showToast('방문 안내 링크를 갱신하지 못했어요. 방문 안내에서 공유 상태를 확인해 주세요.'); } };
     reconcile(); window.addEventListener('focus', reconcile);
     return () => window.removeEventListener('focus', reconcile);
   }, [togetherRepository, togetherState, placeCatalog, togetherViewer?.id]);
@@ -1468,7 +1476,7 @@ function SpotlogApp() {
     else if (route === 'my-regions') setMyRegionsOpen(true);
     else if (route === 'create-trip' || route === 'ai-trip') openTripCreation();
     else if (route === 'recommended-trips') { selectTab('community'); setTravelRecommendationsOpen(true); }
-    else if (['profile', 'saved', 'offline', 'my', 'travel', 'chats'].includes(route)) selectTab(route as Tab);
+    else if (isEnterpriseRoute(route) || ['profile', 'saved', 'offline', 'my', 'travel', 'chats'].includes(route)) selectTab(route as Tab);
     else navigateTogether(route);
   };
   const updateDiscoveryHome = (patch: Partial<DiscoveryMemory>) => {
@@ -1569,6 +1577,27 @@ function SpotlogApp() {
     afterPlaceSheet(() => navigateTogether(`activity-${id}`));
     setAppointmentUse(null); setAppointmentDraft({ title: '', date: '', kind: 'FRIENDS' });
     return true;
+  };
+  const saveEnterpriseAppointment = (input: AppointmentInput): string | false => {
+    if (!togetherViewer) { account.openAccount('login', '로그인하고 기업 행사를 내 약속에 저장해 주세요.'); return false; }
+    let activityId = '';
+    const saved = togetherRepository.update(draft => {
+      activityId = createStandaloneAppointment(draft, togetherViewer.id, input, placeCatalog).id;
+    });
+    if (!saved) { showToast(togetherRepository.getError() || '약속을 저장하지 못했어요.'); return false; }
+    navigateTogether(`activity-${activityId}`);
+    return activityId;
+  };
+  const openEnterpriseAppointment = (id: string, view: 'detail' | 'chat') => {
+    const viewerId = togetherViewer?.id;
+    const snapshot = togetherRepository.getSnapshot();
+    const appointment = snapshot.activities.find(item => item.id === id);
+    const group = snapshot.groups.find(item => item.id === appointment?.groupId);
+    if (!viewerId || !appointment || !group || !group.memberIds.includes(viewerId) || group.blockedMemberIds?.includes(viewerId)) {
+      showToast('저장된 약속을 찾지 못했어요. 내 일정을 확인해 주세요.');
+      return;
+    }
+    navigateTogether(`${view === 'chat' ? 'activitychat' : 'activity'}-${id}`);
   };
   const saveTemporaryRoom = (input: TemporaryRoomInput): boolean => {
     if (!togetherViewer || temporaryDraftOwner !== togetherViewer.id) return false;
@@ -1693,7 +1722,7 @@ function SpotlogApp() {
   </section></main>;
 
   const renderPlaceAssistant = (initial: { region: string; district?: string; prompt: string }, inline: boolean) => (
-    <LazyPlaceAssistantSheet key={courseOwner} active={!discoveryPlace} inline={inline}
+    <LazyPlaceAssistantSheet key={courseOwner} active={!discoveryPlace} inline={inline} autoSearch={inline && reportSampleMode}
       places={placeCatalog} references={publicReview.state.references} initialRegion={initial.region}
       initialDistrict={initial.district} initialPrompt={initial.prompt} savedIds={savedIds}
       onToggleSave={id => { if (placeCatalog.some(place => place.id === id && !place.personal)) toggleSaved(id); }}
@@ -1702,7 +1731,7 @@ function SpotlogApp() {
   );
 
   return (
-    <AppMenuContext.Provider value={() => setAppMenuOpen(true)}><ReportProvider journeys={selectedJourney && !journeys.some(journey => journey.id === selectedJourney.id) ? [...journeys, selectedJourney] : journeys}><CardSocialProvider store={cardSocial} save={setCardSocial} user={{id:account.session.state==='SIGNED_IN'?account.session.user.id:'guest',name:account.session.state==='SIGNED_IN'?account.session.user.displayName:'방문자',avatar:undefined}}><main className={`app-shell tab-${tab} place-${placeView.toLowerCase()} ${selectedJourney || editingJourney || togetherDetail || tab === 'offline' || tab === 'profile' || tab === 'photo-stories' || tab === 'places-ai' ? 'detail-open' : ''}`}>
+    <AppMenuContext.Provider value={() => setAppMenuOpen(true)}><ReportProvider journeys={selectedJourney && !journeys.some(journey => journey.id === selectedJourney.id) ? [...journeys, selectedJourney] : journeys}><CardSocialProvider store={cardSocial} save={setCardSocial} user={{id:account.session.state==='SIGNED_IN'?account.session.user.id:'guest',name:account.session.state==='SIGNED_IN'?account.session.user.displayName:'방문자',avatar:undefined}}><main className={`app-shell tab-${tab} place-${placeView.toLowerCase()} ${selectedJourney || editingJourney || togetherDetail || tab === 'offline' || tab === 'profile' || tab === 'photo-stories' || tab === 'places-ai' || isEnterpriseRoute(tab) ? 'detail-open' : ''}`}>
       <ChatbotHostController journeys={journeys} catalog={placeCatalog} savedPlaces={savedPlaces} selectedJourney={selectedJourney} selectedDay={detailDay ?? 1} onCreateDraft={(draft, allowUnverified, action) => {
         const created = createChatbotDraftCopy(draft, placeCatalog, profile.displayName, allowUnverified);
         if (!setJourneys(current => [created, ...current])) throw new Error('새 초안을 저장하지 못했어요. 기존 여행은 그대로입니다.');
@@ -1734,15 +1763,20 @@ function SpotlogApp() {
         {tab === 'places-ai' && <>
           <ScreenHeader title={placeSearchActionLabel} variant="detail" leading={<button type="button" aria-label="뒤로" onClick={goBack}><ArrowLeft size={20}/></button>}/>
           <div className="place-assistant-page">
-            <Suspense fallback={<SectionLoading/>}>{renderPlaceAssistant({ region: homeRegion, district: homeDistrict, prompt: '' }, true)}</Suspense>
+            <Suspense fallback={<SectionLoading/>}>{renderPlaceAssistant(reportSampleMode
+              ? { region: '부산', district: '해운대구', prompt: '부산 해운대에서 식사할 식당 3곳을 찾아주세요.' }
+              : { region: homeRegion, district: homeDistrict, prompt: '' }, true)}</Suspense>
           </div>
         </>}
+        {isEnterpriseRoute(tab) && <Suspense fallback={<SectionLoading/>}>
+          <EnterpriseWorkspace route={tab} navigate={selectTab} onBack={goBack} accountId={togetherViewer?.id} onSaveAppointment={saveEnterpriseAppointment} onOpenAppointment={openEnterpriseAppointment}/>
+        </Suspense>}
         {!selectedJourney && !editingJourney && tab === 'community' && <ScreenHeader title="여행기 둘러보기" leading={<button type="button" aria-label="뒤로" onClick={goBack}><ArrowLeft size={22}/></button>} actions={<><button type="button" className="screen-header__text-action" onClick={() => setTravelRecommendationsOpen(true)}>추천 일정</button><AppMenuButton/></>}/>}
-        <div className={placeView !== 'GUIDE' ? 'discovery-pane' : ''} hidden={tab !== 'discover' || Boolean(selectedJourney || editingJourney)}>{placeView === 'GUIDE' ? <PlaceDirectory onOpenAiSearch={() => setPlaceAssistant({ actor: courseOwner, region: guideSearch.region, district: guideSearch.district, prompt: guideSearch.query })} places={reviewExposureOrder(placeCatalog, 'REGION_GUIDE', publicReview.state, publicReview.now)} references={publicReview.state.references} search={guideSearch} kind={guideKind} savedIds={savedIds} onToggle={toggleSaved} onShare={sharePlace} onUsePlace={useDiscoveredPlace} onBack={goBack} onViewChange={changePlaceView} onApplyFilters={(search, kind) => { setGuideSearch(search); setGuideKind(kind); guideScrollTop.current = 0; writeNavigationState({ placeKind: kind, placeRegion: search.region, placeDistrict: search.district, placeQuery: search.query, scrollTop: 0 }, 'replace'); }} onSearchChange={next => { setGuideSearch(next); writeNavigationState({ placeRegion: next.region, placeDistrict: next.district, placeQuery: next.query, scrollTop: 0 }, 'replace'); }} onKindChange={changeGuideKind} onReset={() => { setGuideKind('ALL'); setGuideSearch({ region: '', query: '' }); guideScrollTop.current = 0; writeNavigationState({ placeKind: 'ALL', placeRegion: '', placeDistrict: undefined, placeQuery: '', scrollTop: 0 }, 'replace'); }}/> : <Discover key={guideEntry} view={placeView} onViewChange={changePlaceView} guideKind={guideKind} onResetSearch={() => { setGuideKind('ALL'); setGuideSearch({ region: '', query: '' }); guideScrollTop.current = 0; writeNavigationState({ placeKind: 'ALL', placeRegion: '', placeDistrict: undefined, placeQuery: '', scrollTop: 0 }, 'replace'); }} search={guideSearch} onSearchChange={next => { const scoped = { ...next, district: next.region === guideSearch.region ? guideSearch.district : undefined }; setGuideSearch(scoped); writeNavigationState({ placeRegion: scoped.region, placeDistrict: scoped.district, placeQuery: scoped.query, scrollTop: 0 }, 'replace'); }} onKindChange={changeGuideKind} savedIds={savedIds} onToggle={toggleSaved} onShare={sharePlace} onUsePlace={useDiscoveredPlace} onOpenPlace={setDiscoveryPlace}/>}</div>
+        <div className={placeView !== 'GUIDE' ? 'discovery-pane' : ''} hidden={tab !== 'discover' || Boolean(selectedJourney || editingJourney)}>{placeView === 'GUIDE' ? <PlaceDirectory active={tab === 'discover' && !selectedJourney && !editingJourney} onOpenAiSearch={() => setPlaceAssistant({ actor: courseOwner, region: guideSearch.region, district: guideSearch.district, prompt: guideSearch.query })} places={reviewExposureOrder(placeCatalog, 'REGION_GUIDE', publicReview.state, publicReview.now)} references={publicReview.state.references} search={guideSearch} kind={guideKind} savedIds={savedIds} onToggle={toggleSaved} onShare={sharePlace} onUsePlace={useDiscoveredPlace} onBack={goBack} onViewChange={changePlaceView} onApplyFilters={(search, kind) => { setGuideSearch(search); setGuideKind(kind); guideScrollTop.current = 0; writeNavigationState({ placeKind: kind, placeRegion: search.region, placeDistrict: search.district, placeQuery: search.query, scrollTop: 0 }, 'replace'); }} onSearchChange={next => { setGuideSearch(next); writeNavigationState({ placeRegion: next.region, placeDistrict: next.district, placeQuery: next.query, scrollTop: 0 }, 'replace'); }} onKindChange={changeGuideKind} onReset={() => { setGuideKind('ALL'); setGuideSearch({ region: '', query: '' }); guideScrollTop.current = 0; writeNavigationState({ placeKind: 'ALL', placeRegion: '', placeDistrict: undefined, placeQuery: '', scrollTop: 0 }, 'replace'); }}/> : <Discover key={guideEntry} view={placeView} onViewChange={changePlaceView} guideKind={guideKind} onResetSearch={() => { setGuideKind('ALL'); setGuideSearch({ region: '', query: '' }); guideScrollTop.current = 0; writeNavigationState({ placeKind: 'ALL', placeRegion: '', placeDistrict: undefined, placeQuery: '', scrollTop: 0 }, 'replace'); }} search={guideSearch} onSearchChange={next => { const scoped = { ...next, district: next.region === guideSearch.region ? guideSearch.district : undefined }; setGuideSearch(scoped); writeNavigationState({ placeRegion: scoped.region, placeDistrict: scoped.district, placeQuery: scoped.query, scrollTop: 0 }, 'replace'); }} onKindChange={changeGuideKind} savedIds={savedIds} onToggle={toggleSaved} onShare={sharePlace} onUsePlace={useDiscoveredPlace} onOpenPlace={setDiscoveryPlace}/>}</div>
         {editingJourney ? (
           <JourneyEditor key={`${editingJourney.id}:${chatbotEditorEntry?.journeyId === editingJourney.id ? chatbotEditorEntry.requestId : ''}`} journey={editingJourney} initialDay={chatbotEditorEntry?.journeyId === editingJourney.id ? chatbotEditorEntry.day : undefined} initialEntry={chatbotEditorEntry?.journeyId === editingJourney.id ? chatbotEditorEntry.entry : undefined} onBack={goBack} onSave={saveJourney} onDraft={(draft,view)=>setJourneys(current=>current.map(item=>item.id===draft.id?stashJournalDraft(item,draft,view):item))} />
         ) : selectedJourney && isPersonalPlan(selectedJourney) ? (
-          <PersonalTrip onTryWithPeople={() => openRecipe({ kind: 'JOURNEY', id: selectedJourney.id })} key={selectedJourney.id + ":" + (detailDay ?? "resume")} journey={selectedJourney} onTogether={() => navigateTogether(`together-share-${selectedJourney.id}`)} initialDay={detailDay ?? undefined} onGuide={setGuideDay} onTrash={() => setTrashTarget(selectedJourney.id)} onSaveBusiness={saveBusiness} catalog={[...ownJourneys.flatMap(journey=>journey.days.flatMap(day=>day.places)).filter(place=>place.personal),...placeCatalog]} savedPlaces={savedPlaces} onBack={goBack} onChange={next => setJourneys(current => current.map(item => item.id === next.id ? next : item))} onAddLandmark={() => selectTab('discover')} onCopy={()=>copyJourney(selectedJourney)} onJournal={options=>createJournal(selectedJourney,options)} renderMap={(places,selected,onSelect,onResolve)=><RouteMap places={places} selectedVisitId={selected} onSelectVisit={onSelect} onResolveWarning={onResolve}/>} />
+          <PersonalTrip settlementAccountId={togetherViewer?.id ?? 'guest-device'} onTryWithPeople={() => openRecipe({ kind: 'JOURNEY', id: selectedJourney.id })} key={selectedJourney.id + ":" + (detailDay ?? "resume")} journey={selectedJourney} onTogether={() => navigateTogether(`together-share-${selectedJourney.id}`)} initialDay={detailDay ?? undefined} onGuide={setGuideDay} onTrash={() => setTrashTarget(selectedJourney.id)} onSaveBusiness={saveBusiness} catalog={[...ownJourneys.flatMap(journey=>journey.days.flatMap(day=>day.places)).filter(place=>place.personal),...placeCatalog]} savedPlaces={savedPlaces} onBack={goBack} onChange={next => setJourneys(current => current.map(item => item.id === next.id ? next : item))} onAddLandmark={() => selectTab('discover')} onCopy={()=>copyJourney(selectedJourney)} onJournal={options=>createJournal(selectedJourney,options)} renderMap={(places,selected,onSelect,onResolve)=><RouteMap places={places} selectedVisitId={selected} onSelectVisit={onSelect} onResolveWarning={onResolve}/>} />
         ) : selectedTemplate && selectedJourney ? (
           <CoursePreview key={selectedTemplate.id} journey={selectedJourney} initialDay={detailDay ?? 1} saved={courseBookmarks.ids.includes(selectedTemplate.id)} onToggleSaved={() => updateCourseBookmark(selectedTemplate.id)} onBack={goBack} onShare={() => void shareJourney(selectedJourney, '여행 코스')} onPersonal={() => afterPlaceSheet(() => useCurrentCourseForTravel(selectedTemplate.id))} onTogether={() => afterPlaceSheet(() => openRecipe({ kind: 'COURSE', id: selectedTemplate.id }))} onUsePlace={useDiscoveredPlace} renderMap={places => <RouteMap places={places}/>}/>
         ) : selectedJourney ? (
@@ -1755,7 +1789,7 @@ function SpotlogApp() {
               <Suspense fallback={<SectionLoading/>}><TravelTourOperator places={placeCatalog} onTravel={openTourCatalog}/></Suspense>
             </>}
             {tab === 'travel' && travelSection !== 'operator' && <DiscoveryHome mode="travel" view="trips" places={placeCatalog} references={publicReview.state.references} state={togetherState} region={homeRegion} query={discoveryHome.travelQuery ?? ''} onRegionChange={travelRegion => updateDiscoveryHome({ travelRegion })} onQueryChange={travelQuery => updateDiscoveryHome({ travelQuery })} onOpenGroup={openPublicGroup} onFindGroups={filters => navigateTogether('together-find', filters)} onOpenPicks={filters => navigateTogether('together-picks', filters)} onOpenPlace={setDiscoveryPlace} onOpenPlaces={filters => openPlaceGuide(filters.kind ?? 'ALL', filters)} headerActions={<AppMenuButton/>} travelContent={<TravelLanding onClearFilters={() => updateDiscoveryHome({ travelRegion: '', travelQuery: '', travelDuration: 'ALL' })} savedCourseIds={courseBookmarks.ids} onToggleCourseSaved={updateCourseBookmark} onTryCourse={openCourseUse} section={travelSection} onSectionChange={changeTravelSection} tourTrips={ownPlans} onAddTourBooking={addTravelTourBooking} onOpenTourOperator={openTourOperator} templates={homePublicTemplates} journals={homePublicJournals} places={placeCatalog} references={publicReview.state.references} onOpenJournal={openJourney} onRegionChange={travelRegion => updateDiscoveryHome({ travelRegion })} onPlaces={() => openPlaceGuide('ALL', { region: homeRegion, query: '' })} onSavedPlaces={() => selectTab('saved')} onOpenPlace={setDiscoveryPlace} duration={discoveryHome.travelDuration} onDurationChange={travelDuration => updateDiscoveryHome({ travelDuration })} region={homeRegion} query={discoveryHome.travelQuery ?? ''} onOpen={openTemplate} onMyTrips={() => openMySection('travel')} onCreateTrip={openTripCreation} onJournals={() => openPublicJournals(discoveryHome.travelDuration ?? 'ALL', homeRegion, discoveryHome.travelQuery ?? '', '')}/>}/>}
-            {tab === 'my' && <MyHub key={togetherViewer?.id ?? 'guest-device'} state={togetherState} userId={togetherViewer?.id ?? ''} userName={togetherViewer?.name} plans={ownPlans} journals={ownJourneys.filter(item => !isPersonalPlan(item))} section={mySection} onSectionChange={section => { setMySection(section); writeNavigationState({ mySection: section, scrollTop: 0 }, 'replace'); }} onActivity={id => navigateTogether(`activity-${id}`)} onGroup={id => navigateTogether(`group-${id}`)} onFindGroups={() => navigateTogether('together-find')} onPlan={openJourney} onJournal={openJourney} onLogin={() => account.openAccount('login')} onInvites={() => navigateTogether('together-invites')} onTrash={() => setTrashOpen(true)} onPersonalLibrary={() => selectTab('trips')} onAccount={() => selectTab('profile')} onOpenOwnGroupRecord={openMyOwnGroupRecord} onOpenOwnGroupRecords={(groupId, activityId) => { const actorId = groupProfileActor.current; if (!actorId) return account.openAccount('login'); setMemberRecordRequest({ id: crypto.randomUUID(), actorId, groupId, activityId }); navigateTogether(activityId ? `activity-${activityId}` : `group-${groupId}`); }} onEditGroupProfiles={() => { const actorId = groupProfileActor.current; if (!actorId) return account.openAccount('login'); const id = crypto.randomUUID(); ownGroupProfileRequestId.current = id; setOwnGroupProfileRequest({ actorId, id }); }} onCalendar={() => navigateTogether('together-calendar')} onCreateAppointment={openAppointmentCreation} onCreateTravel={openTripCreation} myRegionLabel={myRegionLabel} onManageMyRegions={() => setMyRegionsOpen(true)}/>}
+            {tab === 'my' && <MyHub key={togetherViewer?.id ?? 'guest-device'} state={togetherState} userId={togetherViewer?.id ?? ''} userName={togetherViewer?.name} plans={ownPlans} journals={ownJourneys.filter(item => !isPersonalPlan(item))} section={mySection} onSectionChange={section => { setMySection(section); writeNavigationState({ mySection: section, scrollTop: 0 }, 'replace'); }} onActivity={id => navigateTogether(`activity-${id}`)} onGroup={id => navigateTogether(`group-${id}`)} onFindGroups={() => navigateTogether('together-find')} onPlan={openJourney} onJournal={openJourney} onLogin={() => account.openAccount('login')} onInvites={() => navigateTogether('together-invites')} onTrash={() => setTrashOpen(true)} onPersonalLibrary={() => selectTab('trips')} onAccount={() => selectTab('profile')} onOpenOwnGroupRecord={openMyOwnGroupRecord} onOpenOwnGroupRecords={(groupId, activityId) => { const actorId = groupProfileActor.current; if (!actorId) return account.openAccount('login'); setMemberRecordRequest({ id: crypto.randomUUID(), actorId, groupId, activityId }); navigateTogether(activityId ? `activity-${activityId}` : `group-${groupId}`); }} onEditGroupProfiles={() => { const actorId = groupProfileActor.current; if (!actorId) return account.openAccount('login'); const id = crypto.randomUUID(); ownGroupProfileRequestId.current = id; setOwnGroupProfileRequest({ actorId, id }); }} onCalendar={() => navigateTogether('together-calendar')} onCreateAppointment={openAppointmentCreation} onOpenEnterprise={() => selectTab('company-event')} onCreateTravel={openTripCreation} myRegionLabel={myRegionLabel} onManageMyRegions={() => setMyRegionsOpen(true)}/>}
             {tab === 'community' && <Community journeys={journeys} filters={searchDraft} onFiltersChange={setSearchDraft} onOpen={openJourney} />}
             {tab === 'chats' && <ConversationInbox view={resolveConversationInboxView(inboxView, togetherViewer?.id ?? '')} onViewChange={next => setInboxView(current => acceptConversationInboxView(current, groupProfileActor.current, next))} state={togetherState} userId={togetherViewer?.id ?? ''} onOpen={navigateTogether} onLogin={() => account.openAccount('login')} onFindGroups={() => navigateTogether('together-find')}/>}
             {tab === 'together' && <TogetherApp groupCreationRequest={groupCreationRequest} onGroupCreationRequestHandled={id => setGroupCreationRequest(current => current?.id === id ? null : current)}
@@ -1786,7 +1820,7 @@ function SpotlogApp() {
         )}
       </section>
 
-      {!selectedJourney && !editingJourney && !togetherDetail && tab !== 'offline' && tab !== 'profile' && tab !== 'photo-stories' && tab !== 'style-guide' && tab !== 'places-ai' && <nav className="tabbar" aria-label={copy("주요 메뉴")}>
+      {!selectedJourney && !editingJourney && !togetherDetail && tab !== 'offline' && tab !== 'profile' && tab !== 'photo-stories' && tab !== 'style-guide' && tab !== 'places-ai' && !isEnterpriseRoute(tab) && <nav className="tabbar" aria-label={copy("주요 메뉴")}>
         {tabItems.map((item) => {
           const Icon = item.icon;
           const active = primaryTabForScreen(tab) === item.id;

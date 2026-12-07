@@ -2,6 +2,7 @@ import type { Place } from './data';
 import type { HomeRegionReference } from './homeDiscovery';
 import { interestKindLabels } from './interestCollectionStore.ts';
 import { preparePlaceAssistant, type PlaceAssistantInput } from './placeAssistantModel.ts';
+import { requestedPlanningPlaceCount } from './planningConditions.ts';
 
 export type PlaceSearchSort = 'RECOMMENDED' | 'MATCH' | 'DISTANCE' | 'NAME';
 export interface PlaceSearchRow {
@@ -64,11 +65,8 @@ export function formatPlaceSearchDistance(distanceKm: number | null | undefined)
 
 /** A single explicit requested venue count, never party size, price or an ambiguous pair of counts. */
 export function placeSearchRequestedCount(prompt: string): number | undefined {
-  const text = prompt.normalize('NFKC');
-  const matches = [...text.matchAll(/(?:^|[^0-9])(\d{1,2})\s*(?:곳|군데|개)(?=$|[\s.,!?]|[을를은는와과만]|정도|추천|골라|찾아)/g)];
-  const counts = matches.filter(match => !/^(?:은|는|를|을)?\s*(?:제외|빼고|말고)/.test(text.slice(match.index! + match[0].length)))
-    .map(match => Number(match[1]));
-  return counts.length === 1 && counts[0] >= 1 && counts[0] <= 60 ? counts[0] : undefined;
+  const { count, issue } = requestedPlanningPlaceCount(prompt);
+  return issue ? undefined : count;
 }
 
 /** Public evidence only. Private notes, ratings, saves and inferred amenities do not affect order. */
