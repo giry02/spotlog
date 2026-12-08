@@ -8,11 +8,13 @@ const kakaoSdkIntegrity = 'sha384-v6JKY3z4FUkWq21oZDHZe74YvuPk/WUrVLrDHTBojHXClO
 const configuredKakaoKey = import.meta.env.VITE_KAKAO_SHARE_JAVASCRIPT_KEY?.trim() ?? '';
 const kakaoKey = /^[a-f\d]{32}$/i.test(configuredKakaoKey) ? configuredKakaoKey : '';
 
+type KakaoWebLink = { mobileWebUrl: string; webUrl: string };
+
 interface KakaoShareSdk {
   init: (key: string) => void;
   isInitialized: () => boolean;
   Share?: {
-    sendDefault: (options: { objectType: 'text'; text: string; link: { mobileWebUrl: string; webUrl: string } }) => void;
+    sendDefault: (options: { objectType: 'text'; text: string; link: KakaoWebLink; buttons: { title: string; link: KakaoWebLink }[] }) => void;
   };
 }
 
@@ -67,7 +69,18 @@ function openKakaoShare(url: string, text: string): boolean {
   const share = shareSdk()?.Share;
   if (!share) return false;
   try {
-    share.sendDefault({ objectType: 'text', text: [...text].slice(0, 200).join(''), link: { mobileWebUrl: url, webUrl: url } });
+    const target = new URL(url);
+    if (target.hash) {
+      target.searchParams.set('share', target.hash.slice(1));
+      target.hash = '';
+    }
+    const link = { mobileWebUrl: target.href, webUrl: target.href };
+    share.sendDefault({
+      objectType: 'text',
+      text: [...text].slice(0, 200).join(''),
+      link,
+      buttons: [{ title: '스팟인모임에서 보기', link }],
+    });
     return true;
   } catch {
     return false;
