@@ -11,7 +11,7 @@ const kakaoKey = /^[a-f\d]{32}$/i.test(configuredKakaoKey) ? configuredKakaoKey 
 interface KakaoShareSdk {
   init: (key: string) => void;
   isInitialized: () => boolean;
-  Share: {
+  Share?: {
     sendDefault: (options: { objectType: 'text'; text: string; link: { mobileWebUrl: string; webUrl: string } }) => void;
   };
 }
@@ -23,25 +23,51 @@ interface ShareLinkActionsProps {
 }
 
 const shareSdk = () => (window as Window & { Kakao?: KakaoShareSdk }).Kakao;
+let kakaoSdkLoad: Promise<void> | undefined;
 
-function prepareKakaoShare() {
-  if (!kakaoKey || isNativeShell() || shareSdk()?.Share || document.querySelector(`script[src="${kakaoSdkUrl}"]`)) return;
-  const script = document.createElement('script');
-  script.src = kakaoSdkUrl;
-  script.integrity = kakaoSdkIntegrity;
-  script.crossOrigin = 'anonymous';
-  script.async = true;
-  script.addEventListener('error', () => script.remove(), { once: true });
-  document.head.append(script);
+function initializeKakaoShare(): boolean {
+  const sdk = shareSdk();
+  if (!sdk) return false;
+  try {
+    if (!sdk.isInitialized()) sdk.init(kakaoKey);
+    return Boolean(sdk.Share);
+  } catch {
+    return false;
+  }
+}
+
+function prepareKakaoShare(): Promise<void> {
+  if (initializeKakaoShare()) return Promise.resolve();
+  kakaoSdkLoad ??= new Promise(resolve => {
+    const script = document.createElement('script');
+    script.src = kakaoSdkUrl;
+    script.integrity = kakaoSdkIntegrity;
+    script.crossOrigin = 'anonymous';
+    script.async = true;
+    const finish = () => {
+      window.clearTimeout(timeout);
+      script.removeEventListener('load', finish);
+      script.removeEventListener('error', finish);
+      if (!initializeKakaoShare()) {
+        script.remove();
+        kakaoSdkLoad = undefined;
+      }
+      resolve();
+    };
+    const timeout = window.setTimeout(finish, 8000);
+    script.addEventListener('load', finish, { once: true });
+    script.addEventListener('error', finish, { once: true });
+    document.head.append(script);
+  });
+  return kakaoSdkLoad;
 }
 
 function openKakaoShare(url: string, text: string): boolean {
   if (!kakaoKey || isNativeShell()) return false;
-  const sdk = shareSdk();
-  if (!sdk?.Share) return false;
+  const share = shareSdk()?.Share;
+  if (!share) return false;
   try {
-    if (!sdk.isInitialized()) sdk.init(kakaoKey);
-    sdk.Share.sendDefault({ objectType: 'text', text: [...text].slice(0, 200).join(''), link: { mobileWebUrl: url, webUrl: url } });
+    share.sendDefault({ objectType: 'text', text: [...text].slice(0, 200).join(''), link: { mobileWebUrl: url, webUrl: url } });
     return true;
   } catch {
     return false;
@@ -63,14 +89,22 @@ export function ShareLinkActions({ title, url, description }: ShareLinkActionsPr
   const [status, setStatus] = useState('');
   const [manualCopy, setManualCopy] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [kakaoLoadFinished, setKakaoLoadFinished] = useState(() => Boolean(shareSdk()?.Share));
+  const useKakaoSdk = Boolean(link && kakaoKey && !isNativeShell());
+  const kakaoLoading = useKakaoSdk && !kakaoLoadFinished;
   const shareTitle = title.trim() || '스팟인모임';
   const text = [shareTitle, description?.trim()].filter(Boolean).join('\n');
 
   // The SDK is prepared when the share UI is opened. The actual share call
   // stays in the click handler, where the browser allows opening the picker.
   useEffect(() => {
-    if (link) prepareKakaoShare();
-  }, [link]);
+    if (!useKakaoSdk) return;
+    let active = true;
+    void prepareKakaoShare().then(() => {
+      if (active) setKakaoLoadFinished(true);
+    });
+    return () => { active = false; };
+  }, [useKakaoSdk]);
 
   const copyLink = async (kakao = false) => {
     try {
@@ -108,11 +142,11 @@ export function ShareLinkActions({ title, url, description }: ShareLinkActionsPr
 
   return <div className="share-link-actions">
     <div className="share-link-actions__buttons">
-      <button type="button" className="share-link-actions__kakao" disabled={!link || sharing} onClick={() => void share(true)}><MessageCircle size={17} aria-hidden="true"/>카카오톡으로 보내기</button>
+      <button type="button" className="share-link-actions__kakao" disabled={!link || sharing || kakaoLoading} aria-busy={kakaoLoading} onClick={() => void share(true)}><MessageCircle size={17} aria-hidden="true"/>카카오톡으로 보내기</button>
       <button type="button" disabled={!link || sharing} onClick={() => void share()}><Share2 size={16} aria-hidden="true"/>공유하기</button>
       <button type="button" disabled={!link || sharing} onClick={() => void copyLink()}><Copy size={16} aria-hidden="true"/>링크 복사</button>
     </div>
-    <div className="share-link-actions__status" role="status">{link ? status : '공유할 링크를 확인해 주세요.'}</div>
+    <div className="share-link-actions__status" role="status">{status || (!link ? '공유할 링크를 확인해 주세요.' : kakaoLoading ? '카카오톡을 연결하고 있어요.' : '')}</div>
     {manualCopy && link && <input type="text" aria-label="복사할 공유 링크" value={link} readOnly onFocus={event => event.currentTarget.select()}/>}
   </div>;
 }
