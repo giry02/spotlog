@@ -21,11 +21,20 @@
 .community-place-directory__list { border-top:1px solid var(--line,#deded9); }
 .community-place-directory__row { display:flex; align-items:center; gap:8px; min-width:0; padding:8px 0; border-bottom:1px solid var(--line,#deded9); }
 .community-place-directory__open { display:flex; align-items:center; gap:12px; flex:1 1 auto; min-width:0; min-height:80px; padding:4px 0; border:0; border-radius:8px; background:transparent; color:var(--ink); text-align:left; }
-.community-place-directory__image { display:block; flex:0 0 72px; width:72px; height:72px; border-radius:12px; background:#eeeee9; overflow:hidden; }
+.community-place-directory__image {
+  --place-directory-thumbnail:80px;
+  display:block;
+  flex:0 0 var(--place-directory-thumbnail);
+  width:var(--place-directory-thumbnail);
+  height:var(--place-directory-thumbnail);
+  border-radius:12px;
+  background:#eeeee9;
+  overflow:hidden;
+}
 .community-place-directory__image img { display:block; width:100%; height:100%; object-fit:cover; }
 .community-place-directory__image-empty { display:grid; width:100%; height:100%; place-items:center; color:var(--muted); }
 .community-place-directory__copy { display:flex; flex:1 1 auto; flex-direction:column; gap:4px; min-width:0; }
-.community-place-directory__copy>strong { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:16px; line-height:22px; font-weight:600; letter-spacing:-.2px; overflow-wrap:anywhere; }
+.community-place-directory__copy>strong { font-size:16px; line-height:22px; font-weight:600; letter-spacing:-.2px; overflow-wrap:anywhere; }
 .community-place-directory__meta { display:block; color:var(--muted); font-size:12px; line-height:16px; overflow-wrap:anywhere; }
 .community-place-directory__description { display:block; color:var(--muted); font-size:14px; line-height:20px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .community-place-directory__save { display:grid; place-items:center; flex:0 0 44px; width:44px; height:44px; border:0; padding:0; color:var(--ink); background:transparent; border-radius:12px; }
@@ -48,7 +57,7 @@
 .community-place-directory-filters__apply { min-height:48px; width:100%; border:0; border-radius:12px; padding:12px 16px; background:var(--ink,#242421); color:white; font-size:14px; line-height:20px; font-weight:600; }
 .community-place-directory :is(button,input):focus-visible,.community-place-directory-filters :is(button,select):focus-visible { outline:2px solid var(--accent,#ff624a); outline-offset:2px; }
 @media(max-width:350px) {
-  .community-place-directory__image { flex-basis:64px; width:64px; height:64px; }
+  .community-place-directory__image { --place-directory-thumbnail:72px; }
   .community-place-directory__open { gap:8px; }
 }
 

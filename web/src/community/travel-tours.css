@@ -6,6 +6,24 @@
   min-width: 0;
 }
 
+.tour-list .travel-landing__place-photo {
+  flex-basis: 80px;
+  width: 80px;
+  height: 64px;
+}
+
+.tour-list .travel-landing__place-copy > strong {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+
+@media (max-width: 359px) {
+  .tour-list .travel-landing__place > button {
+    gap: 8px;
+  }
+}
+
 .tour-list__feature {
   overflow: hidden;
   margin: 8px 0 4px;
