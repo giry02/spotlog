@@ -12,6 +12,10 @@ import photo9 from '../../assets/spotlog/licensed-places/anmok-beach.jpg';
 import addedPhoto1 from '../../assets/spotlog/licensed-places/suwon-janganmun.jpg';
 import addedPhoto2 from '../../assets/spotlog/licensed-places/yangpyeong-dumulmeori.jpg';
 
+import travelPhoto0 from '../../assets/spotlog/licensed-places/jeonju-hanok-panorama.jpg';
+import travelPhoto1 from '../../assets/spotlog/licensed-places/suncheon-national-garden.jpg';
+import travelPhoto2 from '../../assets/spotlog/licensed-places/yeosu-odongdo-bridge.jpg';
+
 /** Actual place photos; original attribution and licenses are per asset. */
 export const licensedPlaceSources: PhotoSource[] = [
   { ...{
@@ -227,5 +231,56 @@ export const licensedPlaceSources: PhotoSource[] = [
   "changes": "Wikimedia Commons 제공 960px 축소본. 화면 비율에 따라 일부가 잘려 보일 수 있어요.",
   "caption": "양평 두물머리의 강변 풍경.",
   "objectPosition": "50% 50%"
-}, image: addedPhoto2 }
+}, image: addedPhoto2 },
+  { ...{
+  "id": "commons-jeonju-hanok-panorama",
+  "placeId": "jeonju-hanok",
+  "title": "전주한옥마을 · 지붕이 이어지는 풍경",
+  "originalTitle": "전주한옥마을 풍경.jpeg",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:%EC%A0%84%EC%A3%BC%ED%95%9C%EC%98%A5%EB%A7%88%EC%9D%84_%ED%92%8D%EA%B2%BD.jpeg",
+  "imageSourceUrl": "https://upload.wikimedia.org/wikipedia/commons/5/5d/%EC%A0%84%EC%A3%BC%ED%95%9C%EC%98%A5%EB%A7%88%EC%9D%84_%ED%92%8D%EA%B2%BD.jpeg",
+  "owner": "Wikimedia Commons",
+  "author": "Songk1122",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+  "verifiedAt": "2026-12-07",
+  "publishedAt": "2011-07-30",
+  "changes": "Wikimedia Commons 제공 960px 축소본 사용. 화면 비율에 따라 일부가 잘려 보일 수 있어요.",
+  "caption": "언덕에서 바라본 전주한옥마을의 기와지붕.",
+  "objectPosition": "50% 50%"
+}, image: travelPhoto0 },
+  { ...{
+  "id": "commons-suncheon-national-garden",
+  "placeId": "suncheon-garden",
+  "title": "순천만국가정원 · 한국정원",
+  "originalTitle": "Korean garden in Suncheon Bay National Garden.jpg",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Korean_garden_in_Suncheon_Bay_National_Garden.jpg",
+  "imageSourceUrl": "https://upload.wikimedia.org/wikipedia/commons/d/d3/Korean_garden_in_Suncheon_Bay_National_Garden.jpg",
+  "owner": "Wikimedia Commons",
+  "author": "Choi2451",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "verifiedAt": "2026-12-07",
+  "publishedAt": "2018-04-15",
+  "changes": "Wikimedia Commons 제공 960px 축소본 사용. 화면 비율에 따라 일부가 잘려 보일 수 있어요.",
+  "caption": "순천만국가정원의 한국정원.",
+  "objectPosition": "50% 50%"
+}, image: travelPhoto1 },
+  { ...{
+  "id": "commons-yeosu-odongdo-bridge",
+  "placeId": "yeosu-odongdo",
+  "title": "여수 오동도 · 섬으로 가는 길",
+  "originalTitle": "On the Bridge to Odongdo, Yeosu.jpg",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:On_the_Bridge_to_Odongdo%2C_Yeosu.jpg",
+  "imageSourceUrl": "https://upload.wikimedia.org/wikipedia/commons/e/e0/On_the_Bridge_to_Odongdo%2C_Yeosu.jpg",
+  "owner": "Wikimedia Commons",
+  "author": "Kwj2772",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "verifiedAt": "2026-12-07",
+  "publishedAt": "2019-01-29",
+  "changes": "Wikimedia Commons 제공 960px 축소본 사용. 화면 비율에 따라 일부가 잘려 보일 수 있어요.",
+  "caption": "오동도로 이어지는 다리에서 바라본 여수 바다.",
+  "objectPosition": "50% 50%"
+}, image: travelPhoto2 }
 ];

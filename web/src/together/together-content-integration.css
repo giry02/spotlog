@@ -38,6 +38,13 @@
 .tg-activity-decide>svg { flex:none; }
 
 .tg-activity-description{border-bottom:1px solid var(--line);min-width:0}.tg-activity-description>summary{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-size:14px}.tg-activity-description>p{font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 16px}.tg-appointment-cover>img{height:160px}
+.tg-reference-label{position:absolute;left:4px;bottom:4px;padding:2px 4px;border-radius:3px;background:#20201de0;color:#fff;font-size:10px;line-height:14px;white-space:nowrap}
+.tg-public-event-photo{position:relative;align-self:flex-start;flex:0 0 68px;width:68px;height:68px;margin:0;overflow:hidden;border-radius:8px}
+.tg-public-event-photo>img{display:block;width:100%;height:100%;object-fit:cover}
+.tg-public-event-selected{display:flex;align-items:center;gap:12px;min-width:0}
+.tg-public-event-selected>div{min-width:0;overflow-wrap:anywhere}
+.tg-intro-cover{position:relative;margin:0;overflow:hidden;border-radius:10px}
+.tg-intro-cover>img{display:block;width:100%;height:152px;object-fit:cover}
 .tg .tg-activity-summary .tg-meetup-facts{gap:8px}.tg .tg-activity-summary .tg-meetup-facts>div{padding:4px 0;gap:8px}.tg-activity-summary .tg-meetup-facts>div>span{display:grid;grid-template-columns:30px minmax(0,1fr);gap:8px;align-items:baseline;flex:1;min-width:0}.tg-activity-summary .tg-meetup-facts>div>span>small{margin:0}.tg-activity-summary .tg-meetup-facts strong{font-size:14px;line-height:21px;overflow-wrap:anywhere}.tg .tg-activity-summary .tg-rsvp{gap:8px;margin-top:8px;padding-top:12px}.tg-activity-summary .tg-rsvp>small{margin-top:0}
 .tg-activity-content>.shared-route-summary{padding:14px;gap:8px}.tg-activity-content .shared-route-own{padding:12px}.tg-activity-content .shared-route-own strong{font-size:14px;line-height:21px}
 

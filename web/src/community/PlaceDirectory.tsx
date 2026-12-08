@@ -12,6 +12,8 @@ import { BottomSheet } from '../BottomSheet';
 import { filterHomePlaces, publicPlaceRegion, type HomeRegionReference } from '../homeDiscovery';
 import { interestKindLabels } from '../interestCollectionStore';
 import { LandmarkGuideCard } from '../LandmarkGuideCard';
+import { getPlacePhotos } from '../PhotoPlaceCard';
+import { usePublicReview } from '../publicReview';
 import { ScreenHeader } from '../ScreenHeader';
 import { placeSearchActionLabel, planningAiAvailable } from '../planningAiAvailability';
 import PublicPlaceFacts from './PublicPlaceFacts';
@@ -41,6 +43,7 @@ const emptyReferences: ReadonlyArray<HomeRegionReference> = [];
 const placeKinds: Array<PlaceKind | 'ALL'> = ['ALL', 'LANDMARK', 'FOOD', 'CAFE', 'STAY', 'SHOP', 'LEISURE'];
 const kindName = (kind: PlaceKind | 'ALL') => kind === 'ALL' ? '전체 종류' : interestKindLabels[kind];
 const pageSize = 12;
+const initialThumbnailCount = 5;
 const placeDiscussionNamespace = 'directory:public-place';
 type DirectorySort = 'DEFAULT' | 'NAME' | 'DISTANCE' | 'RATING' | 'REVIEW_COUNT';
 const isReviewSort = (sort: DirectorySort) => sort === 'RATING' || sort === 'REVIEW_COUNT';
@@ -57,9 +60,21 @@ function sortDirectoryPlaces(places: Place[], sort: DirectorySort, origin?: Plac
   return places;
 }
 
-function Thumbnail({ place }: { place: Place }) {
-  const [failed, setFailed] = useState('');
-  return place.image && failed !== place.image ? <img src={place.image} alt="" loading="lazy" onError={() => setFailed(place.image)}/>
+const directoryPhotoFraming: Partial<Record<string, { sourceId: string; position: string }>> = {
+  'catalog-busan-piark': { sourceId: 'busan-business-metadata015285', position: '50% 90%' },
+  'catalog-busan-waveon': { sourceId: 'busan-business-metadata012148', position: '43% 50%' },
+  'catalog-busan-geumsu': { sourceId: 'busan-business-metadata012464', position: '74% 50%' },
+};
+
+function Thumbnail({ place, eager }: { place: Place; eager: boolean }) {
+  const [failed, setFailed] = useState<string[]>([]);
+  const { state: { withdrawnImages } } = usePublicReview();
+  const framing = directoryPhotoFraming[place.id];
+  const photos = getPlacePhotos(place, true).filter(photo => !failed.includes(photo.image) && !withdrawnImages.includes(photo.image));
+  const featured = framing && photos.find(photo => photo.sourceId === framing.sourceId);
+  const photo = featured || photos.find(photo => photo.image === place.image) || photos[0];
+  const position = featured ? framing?.position : photo?.objectPosition;
+  return photo ? <img src={photo.image} alt="" loading={eager ? 'eager' : 'lazy'} style={position ? { objectPosition: position } : undefined} onError={() => setFailed(current => [...current, photo.image])}/>
     : <span className="community-place-directory__image-empty" aria-hidden="true"><ImageOff size={24}/></span>;
 }
 
@@ -78,6 +93,7 @@ export default function PlaceDirectory({ active = true, places, references = emp
   const [originId, setOriginId] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const reportExamplePrefilled = useRef(false);
+  const sharedPlaceOpened = useRef(false);
   const discussions = useCardSocialStore();
   const alias = useMemo(() => waveonDirectoryAlias(places), [places]);
   const selected = places.find(place => place.id === selectedId);
@@ -102,6 +118,15 @@ export default function PlaceDirectory({ active = true, places, references = emp
   if (search.region && !regions.includes(search.region)) regions.push(search.region);
   const hasFilters = Boolean(search.region || search.district || search.query.trim() || kind !== 'ALL');
   useEffect(() => { setVisibleCount(pageSize); }, [search.region, search.district, search.query, kind, sort, originId]);
+  useEffect(() => {
+    const id = reportQuery.get('place');
+    if (!active || !id || sharedPlaceOpened.current) return;
+    const target = places.find(place => place.id === id && !place.personal);
+    if (target) {
+      sharedPlaceOpened.current = true;
+      setSelectedId(alias?.legacyId === target.id ? alias.place.id : target.id);
+    }
+  }, [active, alias, places, reportQuery]);
   useEffect(() => {
     if (!active || !reportExamples || reportExamplePrefilled.current) return;
     reportExamplePrefilled.current = true;
@@ -156,7 +181,7 @@ export default function PlaceDirectory({ active = true, places, references = emp
           <article className="community-place-directory__row">
             <button type="button" className="community-place-directory__open" onClick={() => setSelectedId(place.id)} aria-label={`${place.name} 상세 보기`}>
               {review && isReviewSort(sort) && <span className="community-place-directory__rank" aria-label={`예시 순위 ${index + 1}위`}>{index + 1}</span>}
-              <span className="community-place-directory__image"><Thumbnail place={place}/></span>
+              <span className="community-place-directory__image"><Thumbnail place={place} eager={active && index < initialThumbnailCount}/></span>
               <span className="community-place-directory__copy">
                 <span className="community-place-directory__meta">{interestKindLabels[place.kind]} · {place.area}</span>
                 <strong>{place.name}</strong>

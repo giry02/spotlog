@@ -2,6 +2,7 @@ import type { Journey, Place } from '../data';
 import type { HomeTripTemplate } from '../consumerPublicSeed';
 import { filterHomePlaces, homePlacePreview, publicPlaceRegion, type HomeRegionReference } from '../homeDiscovery.ts';
 import { discoveryPurposes, type DiscoveryPurpose } from './discoveryHomeModel.ts';
+import { journeyCoverCandidates, placeCoverCandidates } from '../journeyCoverModel.ts';
 
 export type HomeTravelDuration = 'ALL' | 'DAY' | 'TWO' | 'THREE' | 'LONG';
 export const homeTravelDurations: ReadonlyArray<{ id: HomeTravelDuration; label: string }> = [
@@ -57,7 +58,7 @@ export function selectTravelHomeContent(templates: ReadonlyArray<HomeTripTemplat
       ...currentPlaces.flatMap(place => [place.name, place.area])])) continue;
     seenCourses.add(template.id);
     courses.push({ id: template.id, title: template.title, region: template.region, duration: template.duration,
-      dayCount: template.dayCount, cover: template.cover, summary: template.summary,
+      dayCount: template.dayCount, cover: template.cover || placeCoverCandidates(currentPlaces)[0] || '', summary: template.summary,
       placeCount: new Set(currentPlaces.map(place => place.id)).size, sourceKind: template.publicJourney?.publicSourceKind || 'EDITORIAL' });
   }
   const publicJournals: HomeTravelJournalCard[] = [];
@@ -75,7 +76,7 @@ export function selectTravelHomeContent(templates: ReadonlyArray<HomeTripTemplat
       ...journal.tags, ...journalPlaces.flatMap(place => [place.name, place.area])])) continue;
     seenJournals.add(journal.id);
     publicJournals.push({ id: journal.id, title: journal.title, region: journal.region, duration: journal.duration,
-      cover: journal.cover, author: journal.author, placeCount: new Set(journalPlaces.map(place => place.id)).size,
+      cover: journeyCoverCandidates(journal, journalPlaces)[0] || '', author: journal.author, placeCount: new Set(journalPlaces.map(place => place.id)).size,
       sourceKind: journal.publicSourceKind || 'PUBLIC_SAMPLE' });
   }
   const matchingPlaces = filterHomePlaces(places, { region, district: filters.district, query: '', kind: placeKind }, references)

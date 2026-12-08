@@ -1,0 +1,42 @@
+.journey-cover-placeholder {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  background: linear-gradient(145deg, #e7eeeb, #c8d7d0);
+  color: #405c52;
+}
+.detail-hero--no-photo {
+  height: auto;
+  min-height: 164px;
+  display: grid;
+  align-items: end;
+  background: #e7eeeb;
+  color: #253e36;
+}
+.detail-hero--no-photo .detail-title {
+  position: relative;
+  padding: 26px 20px;
+  inset: auto;
+  color: inherit;
+}
+.detail-hero--no-photo .detail-title span,
+.detail-hero--no-photo .detail-title p { color: inherit; }
+.home-guide-cover > .journey-cover-placeholder,
+.community-cover > .journey-cover-placeholder {
+  inset: 0;
+  z-index: auto;
+  color: #405c52;
+}
+.personal-trip .plan-overview > .journey-cover-placeholder {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 8px;
+}
+.profile-journeys button > .journey-cover-placeholder {
+  display: grid;
+  width: 72px;
+  height: 66px;
+  border-radius: 10px;
+}

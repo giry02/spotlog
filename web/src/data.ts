@@ -335,6 +335,13 @@ export const placeCatalog: Place[] = Array.from(new Map(
 ).values()).map((place) => {
   const busanMedia = busanBusinessMediaById[place.id] ?? busanLandmarkMediaById[place.id];
   if (busanMedia) return { ...place, image: busanMedia.image, photos: busanMedia.photos };
+  if (place.id === 'busan-gamcheon') {
+    const photo = publicTourismPlaces.find(entry => entry.id === 'public-busan-gamcheon');
+    if (photo) return { ...place, image: photo.image };
+  }
+  if (place.id === 'busan-waveon' && busanBusinessMediaById['catalog-busan-waveon']) {
+    return { ...place, image: busanBusinessMediaById['catalog-busan-waveon'].image };
+  }
   // New catalog selections carry photo identities into saved travel drafts.
   // Existing journeys, authored galleries and the video samples are not rewritten.
   const sources = licensedPlaceSources.filter((source) => source.placeId === place.id);

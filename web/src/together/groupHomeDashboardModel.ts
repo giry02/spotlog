@@ -5,6 +5,7 @@ import { koreaDay } from './discovery.ts';
 import { isPollClosed } from './polls.ts';
 import { memberName, type TogetherState } from './model.ts';
 import { selectGroupTasteMemory } from './groupTasteMemory.ts';
+import { memberActivityPhoto } from './groupPhotoAssets.ts';
 
 const image = (value?: string) => value && isSafeTogetherImageUrl(value) ? value : '';
 const validDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
@@ -25,10 +26,13 @@ export function selectGroupHomeDashboard(state: TogetherState, viewerId: string,
   const members = (selectGroupMembers(state, viewerId, groupId) || []).map(({ id, name, avatar, role }) => ({ id, name, avatar, role }));
   const upcoming = activities.filter(item => item.status === 'PLANNED' && (!validDay(item.date) || (validDay(item.endDate) && item.endDate >= item.date ? item.endDate : item.date) >= today))
     .slice().sort((a, b) => `${validDay(a.date) ? a.date : '9999'}T${a.startTime || '99:99'}`.localeCompare(`${validDay(b.date) ? b.date : '9999'}T${b.startTime || '99:99'}`))
-    .map(item => ({ id: item.id, title: item.title, date: validDay(item.date) ? item.date : '', endDate: validDay(item.endDate) ? item.endDate : '', startTime: item.startTime || '',
-      kind: item.kind || (item.journey ? 'TRIP' as const : 'MEETUP' as const), cover: image(item.cover) || image(item.journey?.cover), venue: item.meetingPoint,
+    .map(item => {
+      const photo = memberActivityPhoto(group, item);
+      return { id: item.id, title: item.title, date: validDay(item.date) ? item.date : '', endDate: validDay(item.endDate) ? item.endDate : '', startTime: item.startTime || '',
+      kind: item.kind || (item.journey ? 'TRIP' as const : 'MEETUP' as const), cover: photo.image, coverReference: photo.reference, venue: item.meetingPoint,
       participantCount: Object.entries(item.participants).filter(([id, value]) => value === 'JOINED' && activeMembers.has(id)).length,
-      ownParticipation: item.participants[viewerId], capacity: item.capacity, routeCount: item.journey?.days.reduce((count, day) => count + day.places.length, 0) || 0 }));
+      ownParticipation: item.participants[viewerId], capacity: item.capacity, routeCount: item.journey?.days.reduce((count, day) => count + day.places.length, 0) || 0 };
+    });
   const posts = state.posts.filter(scope).slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const media = state.media.filter(scope).slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const photos = [

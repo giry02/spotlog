@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, BarChart3, Bell, BellOff, BookOpen, CalendarDays, Check, ChevronDown, ChevronRight, ClipboardList, Copy, Dices, Flag, Heart, ImagePlus, MapPin, MessageCircle, MoreHorizontal, Pencil, Plus, ReceiptText, Send, Smile, Sparkles, Trophy, Users, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BarChart3, Bell, BellOff, BookOpen, CalendarDays, Check, ChevronDown, ChevronRight, ClipboardList, Copy, Dices, Flag, Heart, ImagePlus, MapPin, MessageCircle, MoreHorizontal, Pencil, Plus, ReceiptText, Send, Share2, Smile, Sparkles, Trophy, Users, X } from 'lucide-react';
 import type { Journey, Place } from '../data';
 import { BottomSheet } from '../BottomSheet';
 import { AppMenuButton } from '../AppMenu';
@@ -110,12 +110,13 @@ import GroupMembersPanel, { GroupManagersPanel, MemberAvatar } from './GroupMemb
 import PublicGroupIntroduction from './PublicGroupIntroduction';
 import { addGroupPost, changeGroupRole, selectReviewDraftFacts, withdrawPublicReviewPreview } from './groupContent';
 import { isSafeTogetherImageUrl } from './contentMedia';
+import { memberActivityPhoto, publicExampleActivityPhoto } from './groupPhotoAssets';
 import { canUseRoomProfiles, resolveRoomIdentity } from './roomIdentity';
 import { generateScopedReviewDraft } from './reviewAiDraft';
 import GroupHomeDashboard from './GroupHomeDashboard';
 import { selectActivityWorkspace } from './activityWorkspace';
 import { resolveMyOwnRecordDestination } from '../community/myHubModel';
-import { ActivityPhaseHeading, ActivityRecordShelf, ActivityRecordActions, ActivityConversationShortcut } from './ActivityWorkspaceView';
+import { ActivityCoverImage, ActivityPhaseHeading, ActivityRecordShelf, ActivityRecordActions, ActivityConversationShortcut } from './ActivityWorkspaceView';
 import { selectAssignedTasks, toggleAssignedTask } from './assignedTasks';
 import { commitReviewPostWithExperiences } from './reviewPlaceExperience';
 import { groupDashboardRecordDestination, selectGroupHomeDashboard } from './groupHomeDashboardModel';
@@ -130,6 +131,7 @@ interface Props {
   places: Place[]; journeys: Journey[]; onOpenJourney: (id: string) => void; onSavePlace: (place: Place) => void; onCopyJourney: (journey: Journey) => void; onCreateJournal?: (journey: Journey, origin?: { groupId: string; activityId: string }) => void;
   journalShareRequest?: JournalShareRequest | null; onJournalShareRequestHandled?: (id: string) => void;
   onCreateTemporaryRoom?: () => void;
+  onSharePublicGroup?: (id: string, name: string) => void;
   decisionRequest?: { id: string; actorId: string; activityId: string } | null; onDecisionRequestHandled?: (id: string) => void;
   personalRouteRequest?: { id: string; actorId: string; groupId: string; activityId: string } | null; onPersonalRouteRequestHandled?: (id: string) => void;
   memberRecordRequest?: { id: string; actorId: string; groupId: string; activityId?: string; record?: { type: 'POST' | 'MEDIA' | 'JOURNAL' | 'COMMENT'; id: string; commentId?: string } } | null; onMemberRecordRequestHandled?: (id: string) => void;
@@ -202,7 +204,7 @@ function PlaceRow({ place, onSave }: { place: Place; onSave: (place: Place) => v
   return <details className="tg-place"><summary>{photos[0] ? <img src={photos[0].image} alt="" /> : <MapPin size={28} />}<div><span className="tg-tag">{placeNames[place.kind]}</span><strong>{place.name}</strong><small>{place.area}</small></div><ChevronDown size={18} /></summary><div className="tg-place-content">{photos[0] && <><img src={photos[0].image} alt={photos[0].alt || place.name} /><PhotoCredit image={photos[0].image} sourceId={photos[0].sourceId} /></>}<p>{place.description || '장소 소개를 준비하고 있어요.'}</p><small>{place.address}</small>{place.duration && <small>방문 참고 · {place.duration}</small>}<div className="tg-row"><button onClick={() => onSave(place)}><Heart size={16} />관심 장소 저장</button><GoogleDirectionsButton place={place}/></div></div></details>;
 }
 
-export default function TogetherApp({ repository: suppliedRepository, route, onNavigate, onBack, viewer, onLogin, places, journeys, onOpenJourney, onSavePlace, onCopyJourney, onCreateJournal, journalShareRequest, onJournalShareRequestHandled, decisionRequest, onDecisionRequestHandled, personalRouteRequest, onPersonalRouteRequestHandled, memberRecordRequest, onMemberRecordRequestHandled, onCreateTemporaryRoom, onCreatePersonalPlan, onStartPersonalPlan, tripStartTitle: suppliedTripTitle, onTripStartTitleChange, onLoginForGroupCreation, groupCreationRequest, onGroupCreationRequestHandled, discoveryFilters, onDiscoveryFiltersChange, reviewRepository, myRegionLabel, onManageMyRegions, onUseMyRegion, calendarView, onCalendarViewChange }: Props) {
+export default function TogetherApp({ repository: suppliedRepository, route, onNavigate, onBack, viewer, onLogin, places, journeys, onOpenJourney, onSavePlace, onCopyJourney, onCreateJournal, journalShareRequest, onJournalShareRequestHandled, decisionRequest, onDecisionRequestHandled, personalRouteRequest, onPersonalRouteRequestHandled, memberRecordRequest, onMemberRecordRequestHandled, onCreateTemporaryRoom, onSharePublicGroup, onCreatePersonalPlan, onStartPersonalPlan, tripStartTitle: suppliedTripTitle, onTripStartTitleChange, onLoginForGroupCreation, groupCreationRequest, onGroupCreationRequestHandled, discoveryFilters, onDiscoveryFiltersChange, reviewRepository, myRegionLabel, onManageMyRegions, onUseMyRegion, calendarView, onCalendarViewChange }: Props) {
   useConsumerDensity();
   const repository = useMemo(() => suppliedRepository ?? (import.meta.env.DEV && reviewRepository ? reviewRepository : createTogetherRepository(viewer?.id ?? '', viewer?.name ?? '', places)), [suppliedRepository, viewer?.id, reviewRepository]);
   const [state, setState] = useState<TogetherState>(() => repository.getSnapshot());
@@ -810,7 +812,11 @@ export default function TogetherApp({ repository: suppliedRepository, route, onN
     const dismiss = () => { dismissedJoinWelcomes.add(welcome.key); refreshJoinWelcome(value => value + 1); };
     return <section className="tg-join-welcome" aria-label="가입 완료 안내"><div className="tg-between"><div><h2>{welcome.mode === 'DIRECT' ? '가입했어요. 반가워요!' : '가입이 승인됐어요. 반가워요!'}</h2><p>대화에서 인사하고 다음 약속·여행을 살펴보세요.</p></div><button type="button" className="tg-icon" aria-label="가입 안내 닫기" onClick={dismiss}><X size={18}/></button></div><div className="tg-row"><button type="button" className="tg-primary" onClick={() => { dismiss(); rememberChatOrigin(); nav(`groupchat-${group.id}`); }}><MessageCircle size={16}/>대화에서 인사하기</button><button type="button" onClick={() => { dismiss(); groupTabs.current[group.id] = 'activities'; setGroupTab('activities'); if (activity) nav(`group-${group.id}`); }}>다음 약속 보기</button></div></section>;
   };
-  const activityCard = (item: TogetherActivity, withGroup = false) => <button key={item.id} className="tg-activity" onClick={() => nav(`activity-${item.id}`)}>{item.cover && isSafeTogetherImageUrl(item.cover) && <img className="tg-activity-thumb" src={item.cover} alt=""/>}<span className="tg-date">{item.date ? <><small>{Number(item.date.slice(5, 7))}월</small>{Number(item.date.slice(8, 10))}</> : <CalendarDays size={23} />}</span><div>{withGroup && <small>{state.groups.find(value => value.id === item.groupId)?.name}</small>}<span className="tg-tag">{activityKind(item) === 'TRIP' ? '함께 가는 여행' : '번개·정모'}</span><h3>{item.title}</h3><small>{activityWhen(item)}</small><small>참석 {countGroupParticipants(state, item.id)}{item.capacity ? `/${item.capacity}` : ''}명{item.meetingPoint ? ` · ${item.meetingPoint}` : ''}</small>{item.status === 'CANCELLED' && <span className="tg-tag coral">취소</span>}{item.status === 'COMPLETED' && <span className="tg-tag green">완료</span>}</div><ChevronRight size={18} /></button>;
+  const activityCard = (item: TogetherActivity, withGroup = false) => {
+    const owner = state.groups.find(value => value.id === item.groupId);
+    const photo = owner ? memberActivityPhoto(owner, item) : undefined;
+    return <button key={item.id} className="tg-activity" onClick={() => nav(`activity-${item.id}`)}>{photo?.image && <img className="tg-activity-thumb" src={photo.image} alt="" loading="lazy"/>}<span className="tg-date">{item.date ? <><small>{Number(item.date.slice(5, 7))}월</small>{Number(item.date.slice(8, 10))}</> : <CalendarDays size={23} />}</span><div>{withGroup && <small>{owner?.name}</small>}<span className="tg-tag">{activityKind(item) === 'TRIP' ? '함께 가는 여행' : '번개·정모'}</span><h3>{item.title}</h3><small>{activityWhen(item)}{photo?.reference && ' · 참고 이미지'}</small><small>참석 {countGroupParticipants(state, item.id)}{item.capacity ? `/${item.capacity}` : ''}명{item.meetingPoint ? ` · ${item.meetingPoint}` : ''}</small>{item.status === 'CANCELLED' && <span className="tg-tag coral">취소</span>}{item.status === 'COMPLETED' && <span className="tg-tag green">완료</span>}</div><ChevronRight size={18} /></button>;
+  };
   const gallery = (activityOnly: boolean, authorId?: string, recordScopeId?: string, embeddedHeader = false) => {
     const albumActivityId = activityOnly ? recordScopeId || activity?.id : undefined;
     const media = authorId && group
@@ -901,7 +907,15 @@ export default function TogetherApp({ repository: suppliedRepository, route, onN
     const directJoin = selectedGroup && discoveryProfile(selectedGroup).joinMode === 'DIRECT';
     const pending = !directJoin && state.applications.some(item => item.groupId === id && item.userId === uid && item.status === 'PENDING');
     if (!selected) return <section className="tg-summary" aria-label="선택한 정모 안내 변경"><h3>선택한 정모의 공개 안내가 바뀌었어요</h3><p>취소·일정 변경·모집 중단 여부를 모임 소개에서 다시 확인해 주세요. 다른 정모로 자동 신청되지 않아요.</p></section>;
-    return <section className="tg-card tg-stack" aria-label="선택한 정모"><div className="tg-tags"><span className="tg-tag coral">{pending ? '가입 신청 때 선택한 정모' : '선택한 정모'}</span>{pending && <span className="tg-tag">가입 승인 대기</span>}</div><h2>{selected.activity.title}</h2><p>{activityWhen(selected.activity)}</p><SavePublicActivityButton state={state} viewerId={uid} groupId={id} activityId={selected.activity.id}/>{selected.canOpen ? <><button className="tg-primary" onClick={() => goToSelectedActivity(intent)}>선택한 정모로 가기<ArrowRight size={16} /></button><small>모임 가입과 정모 참가는 달라요. 정모에서 참가 여부를 직접 선택해 주세요.</small></> : <p>{pending ? '가입 승인을 받으면 이 정모로 돌아갈 수 있어요. 참석 여부는 그다음에 선택해요.' : directJoin ? '모임 안내를 확인하고 가입하면 이 정모를 볼 수 있어요. 참석은 따로 선택해요.' : '먼저 모임 소개를 확인하고 가입을 신청해 주세요. 승인 후 이 정모로 돌아갈 수 있어요.'}</p>}</section>;
+    const reference = selectedGroup?.sourceKind === 'EXAMPLE' ? publicExampleActivityPhoto(id, selected.activity.id, places) : '';
+    return <section className="tg-card tg-stack" aria-label="선택한 정모"><div className="tg-tags"><span className="tg-tag coral">{pending ? '가입 신청 때 선택한 정모' : '선택한 정모'}</span>{pending && <span className="tg-tag">가입 승인 대기</span>}</div><div className="tg-public-event-selected">{reference && <ActivityCoverImage image={reference} reference className="tg-public-event-photo" showCredit={false}/>}<div><h2>{selected.activity.title}</h2><p>{activityWhen(selected.activity)}</p>{reference && <PhotoCredit image={reference}/>}</div></div><SavePublicActivityButton state={state} viewerId={uid} groupId={id} activityId={selected.activity.id}/>{selected.canOpen ? <><button className="tg-primary" onClick={() => goToSelectedActivity(intent)}>선택한 정모로 가기<ArrowRight size={16} /></button><small>모임 가입과 정모 참가는 달라요. 정모에서 참가 여부를 직접 선택해 주세요.</small></> : <p>{pending ? '가입 승인을 받으면 이 정모로 돌아갈 수 있어요. 참석 여부는 그다음에 선택해요.' : directJoin ? '모임 안내를 확인하고 가입하면 이 정모를 볼 수 있어요. 참석은 따로 선택해요.' : '먼저 모임 소개를 확인하고 가입을 신청해 주세요. 승인 후 이 정모로 돌아갈 수 있어요.'}</p>}</section>;
+  };
+  const canSharePublicGroup = (item: TogetherGroup) =>
+    Boolean(onSharePublicGroup && item.sourceKind === 'EXAMPLE' && isDiscoverableGroup(item));
+  const sharePublicGroup = (item: TogetherGroup) => {
+    const latest = repository.getSnapshot().groups.find(value => value.id === item.id);
+    if (latest && canSharePublicGroup(latest)) onSharePublicGroup?.(latest.id, latest.name);
+    else setToast('지금 공개된 모임 소개를 다시 확인해 주세요.');
   };
   const publicGroupScreen = (item: TogetherGroup) => {
     const profile = discoveryProfile(item);
@@ -911,13 +925,17 @@ export default function TogetherApp({ repository: suppliedRepository, route, onN
     const pending = state.applications.some(value => value.groupId === item.id && value.userId === uid && value.status === 'PENDING');
     const blocked = Boolean(item.blockedMemberIds?.includes(uid));
     const joinLabel = blocked ? '가입이 제한된 모임' : pending && profile.joinMode !== 'DIRECT' ? '가입 승인 기다리는 중' : profile.recruitment === 'PAUSED' ? '지금은 모집을 쉬고 있어요' : profile.joinMode === 'DIRECT' ? viewer ? '모임 가입하기' : '로그인하고 가입하기' : viewer ? '가입 신청하기' : '로그인하고 가입 신청';
-    const renderEvent = (value: typeof upcoming[number]) => <article className="tg-public-event" key={value.id}><span className="tg-date"><small>{Number(value.date.slice(5, 7))}월</small>{Number(value.date.slice(8, 10))}</span><div><h3>{value.title}</h3><small>{activityWhen(value)}</small>{value.description && <p>{value.description}</p>}<SavePublicActivityButton state={state} viewerId={uid} groupId={item.id} activityId={value.id}/></div></article>;
+    const renderEvent = (value: typeof upcoming[number], allowSave = true) => {
+      const image = item.sourceKind === 'EXAMPLE' ? publicExampleActivityPhoto(item.id, value.id, places) : '';
+      return <article className="tg-public-event" key={value.id}>{image ? <ActivityCoverImage image={image} reference className="tg-public-event-photo" showCredit={false}/> : value.date && <span className="tg-date"><small>{Number(value.date.slice(5, 7))}월</small>{Number(value.date.slice(8, 10))}</span>}<div><h3>{value.title}</h3><small>{activityWhen(value)}</small>{value.description && <p>{value.description}</p>}{image && <PhotoCredit image={image}/>} {allowSave && <SavePublicActivityButton state={state} viewerId={uid} groupId={item.id} activityId={value.id}/>}</div></article>;
+    };
     const selectedIntent = intentForGroup(item.id);
     const otherUpcoming = selectedIntent ? upcoming.filter(value => value.id !== selectedIntent.activityId) : upcoming.slice(1);
-    const preview = <>{selectedPublicActivity(item.id)}{!selectedIntent && upcoming.length > 0 && <section className="tg-public-intro__section"><h3>다가오는 번개·정모</h3>{renderEvent(upcoming[0])}</section>}{otherUpcoming.length > 0 && <details className="tg-public-intro__section"><summary>다른 일정 {otherUpcoming.length}개 보기<ChevronDown size={15}/></summary>{otherUpcoming.map(renderEvent)}</details>}</>;
-    return <>{header(item.name, '가입 전 모임 소개', 'together-find')}<div className="tg-pad tg-public-introduction-page"><PublicGroupIntroduction state={state} groupId={item.id} viewerId={uid} onJoin={() => openPublicJoin(item.id)} joinLabel={joinLabel} joinDisabled={blocked || pending && profile.joinMode !== 'DIRECT'} activityPreview={preview}>
+    const preview = <>{selectedPublicActivity(item.id)}{!selectedIntent && upcoming.length > 0 && <section className="tg-public-intro__section"><h3>다가오는 번개·정모</h3>{renderEvent(upcoming[0])}</section>}{otherUpcoming.length > 0 && <details className="tg-public-intro__section"><summary>다른 일정 {otherUpcoming.length}개 보기<ChevronDown size={15}/></summary>{otherUpcoming.map(value => renderEvent(value))}</details>}</>;
+    return <>{header(item.name, '가입 전 모임 소개', 'together-find')}<div className="tg-pad tg-public-introduction-page"><PublicGroupIntroduction state={state} groupId={item.id} viewerId={uid} onJoin={() => openPublicJoin(item.id)} joinLabel={joinLabel} joinDisabled={blocked || pending && profile.joinMode !== 'DIRECT'} activityPreview={preview}
+      shareAction={canSharePublicGroup(item) && <button type="button" className="tg-inline-tool" onClick={() => sharePublicGroup(item)}><Share2 size={17}/><span>친구에게 모임 보내기</span><ChevronRight size={16}/></button>}>
       {undated.length > 0 && <details className="tg-public-intro__section"><summary>날짜를 함께 정할 만남 {undated.length}개<ChevronDown size={15}/></summary>{undated.map(value => <article key={value.id}><h4>{value.title}</h4><p>{value.description}</p></article>)}</details>}
-      {past.length > 0 && <details className="tg-public-intro__section"><summary>지난 활동 {past.length}개 보기<ChevronDown size={15}/></summary>{past.map(value => <article key={value.id}><h4>{value.title}</h4><small>{dateLabel(value.date)}</small><p>{value.description}</p></article>)}</details>}
+      {past.length > 0 && <details className="tg-public-intro__section"><summary>지난 활동 {past.length}개 보기<ChevronDown size={15}/></summary>{past.map(value => renderEvent(value, false))}</details>}
       {pending && <button type="button" className="tg-text-button" onClick={() => mutate(draft => { draft.applications = draft.applications.filter(value => !(value.groupId === item.id && value.userId === uid && value.status === 'PENDING')); }, '가입 신청을 취소했어요.')}>가입 신청 취소</button>}
     </PublicGroupIntroduction></div></>;
   };
@@ -973,6 +991,7 @@ export default function TogetherApp({ repository: suppliedRepository, route, onN
     const workspace = selectActivityWorkspace(state, uid, group.id, activity.id);
     if (!workspace) return denied();
     const joined = activity.participants[uid] === 'JOINED', active = canWriteRoom;
+    const activityPhoto = memberActivityPhoto(group, activity);
     const participation = selectActivityParticipation(state, uid, group.id, activity.id);
     const before = workspace.phase === 'UNSCHEDULED' || workspace.phase === 'UPCOMING';
     const participants = Object.entries(activity.participants).filter(([id, status]) => status === 'JOINED' && group.memberIds.includes(id) && !group.blockedMemberIds?.includes(id));
@@ -1007,7 +1026,7 @@ export default function TogetherApp({ repository: suppliedRepository, route, onN
     </div>;
     return <>{spaceChrome()}<div className="tg-pad tg-stack tg-activity-content" data-activity-phase={workspace.phase}>{joinWelcome()}{pinnedNotices()}
       {activityTab === 'schedule' && <>
-        <ActivityPhaseHeading value={workspace} when={activityWhen(activity)} venue={activity.meetingPoint} onChat={openChat} onRoute={openRoute} onRecords={() => openRecords()} onChooseDate={canWriteRoom ? () => editor ? openActivitySettings() : open('planning', { tool: 'dates' }) : undefined}/>
+        <ActivityPhaseHeading value={workspace} when={activityWhen(activity)} venue={activity.meetingPoint} photo={activityPhoto} onChat={openChat} onRoute={openRoute} onRecords={() => openRecords()} onChooseDate={canWriteRoom ? () => editor ? openActivitySettings() : open('planning', { tool: 'dates' }) : undefined}/>
         {summaryShortcut}
         <button type="button" className="tg-inline-tool" onClick={() => nav(activitySettlementPrefix + activity.id)}><ReceiptText size={17} aria-hidden="true"/><span>비용 정산</span><ChevronRight size={16} aria-hidden="true"/></button>
         {before && rsvp}
@@ -1020,7 +1039,7 @@ export default function TogetherApp({ repository: suppliedRepository, route, onN
         {before ? memberRows : <details className="activity-rsvp-details"><summary><span>참가 상태·함께한 멤버 {participants.length}명</span><ChevronDown size={16}/></summary><div className="tg-stack">{rsvp}{memberRows}</div></details>}
         {workspace.writable && workspace.pendingCount > 0 && <button type="button" className="tg-inline-tool" onClick={() => changeActivityView('prep')}><ClipboardList size={17}/><span>내 준비 {workspace.ownPending.length} · 공동 준비 {workspace.sharedPending.length}개 남음</span><ChevronRight size={16}/></button>}
         <details className="shared-route-planning"><summary>장소·준비 도구<ChevronDown size={17}/></summary><div><button type="button" onClick={() => open('businesses')}><MapPin size={18}/><span>업체 찾기·추천</span><ChevronRight size={16}/></button><button type="button" onClick={() => open('taste-map')}><Heart size={18}/><span>우리 모임이 좋아했던 곳</span><ChevronRight size={16}/></button>{!before && <button type="button" onClick={() => open('decide')}><Users size={18}/>함께 정한 기록<ChevronRight size={16}/></button>}{assistantEntry()}</div></details>
-        {(activity.description || activity.cover) && <details className="tg-activity-description"><summary>약속 소개<ChevronDown size={17}/></summary>{activity.cover && isSafeTogetherImageUrl(activity.cover) && <figure className="tg-appointment-cover"><img src={activity.cover} alt={activity.title}/><PhotoCredit image={activity.cover}/></figure>}{activity.description && <p>{activity.description}</p>}</details>}
+        {(activity.description || activityPhoto.image) && <details className="tg-activity-description"><summary>약속 소개<ChevronDown size={17}/></summary><ActivityCoverImage {...activityPhoto} className="tg-appointment-cover"/>{activity.description && <p>{activity.description}</p>}</details>}
         {group.temporaryRoom && <details className="activity-temporary-details"><summary>일회성 모임 · {temporaryRoomPurposeLabel(group.temporaryRoom.purpose)}<ChevronDown size={16}/></summary><div className="temporary-room-banner"><small>{group.archived ? '종료한 모임이에요. 보관한 기록과 업체 평가는 볼 수 있어요.' : group.temporaryRoom.expiresAt ? `자동 종료 ${new Date(group.temporaryRoom.expiresAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : '종료와 기록 보관 여부는 만든 사람이 선택해요.'}</small><div className="temporary-room-controls">{!group.archived && manager && <button type="button" onClick={() => open('invite')}>초대하기</button>}{manager && <button type="button" onClick={() => open('temporary-manage', { expectedRevision: String(activity.revision), disposition: 'ARCHIVE' })}>{group.archived ? '기록 관리' : '종료·기록'}</button>}<button type="button" aria-label="내 일회성 모임" onClick={() => nav('together-oneoff')}><ClipboardList size={18}/></button></div></div></details>}
       </>}
       {activityTab === 'prep' && <>{summaryShortcut}<section className="activity-prep-priority"><h2>{canWriteRoom ? '내가 먼저 챙길 일' : '함께 준비했던 내용'}</h2><p>{!canWriteRoom ? `등록한 준비 ${workspace.tasks.length}개 중 미완료 ${workspace.pendingCount}개가 기록되어 있어요.` : workspace.ownPending.length ? `내 담당 ${workspace.ownPending.length}개가 남아 있어요.` : workspace.sharedPending.length ? `공동 준비 ${workspace.sharedPending.length}개를 확인해 주세요.` : workspace.pendingCount ? '내 준비는 끝났어요. 다른 멤버의 준비를 기다리고 있어요.' : workspace.tasks.length ? '등록한 준비를 모두 마쳤어요.' : '아직 등록한 준비물이 없어요.'}</p><small>{canWriteRoom ? '준비물과 담당 할 일을 확인하고, 아래에서 함께 정할 내용을 살펴보세요.' : '당시 준비 항목과 투표 결과를 확인할 수 있어요.'}</small></section>{prepScreen()}<details className="activity-prep-tools"><summary>대화에서 정하기·추가 도구<ChevronDown size={16}/></summary>{assistantEntry()}</details></>}
@@ -1361,6 +1380,7 @@ export default function TogetherApp({ repository: suppliedRepository, route, onN
         <div className="tg-manage-context"><strong>{group.name}</strong><small>{owner ? '모임장' : group.managerIds.includes(uid) ? '운영진' : '모임원'} · {group.archived ? '보관 중 · 읽기 전용' : '활동 중'}</small></div>
         <section><h3>함께 보기</h3><div className="tg-manage-nav">
           <button type="button" onClick={() => open('group-introduction')}><BookOpen size={18}/><span>모임 소개·안내</span><ChevronRight size={16}/></button>
+          {canSharePublicGroup(group) && <button type="button" onClick={() => sharePublicGroup(group)}><Share2 size={18}/><span>친구에게 모임 보내기</span><ChevronRight size={16}/></button>}
           <button type="button" onClick={() => open('members')}><Users size={18}/><span>멤버 보기</span><ChevronRight size={16}/></button>
           <button type="button" onClick={() => open('places')}><MapPin size={18}/><span>모임 관심 장소</span><ChevronRight size={16}/></button>
         </div></section>
@@ -1381,7 +1401,7 @@ export default function TogetherApp({ repository: suppliedRepository, route, onN
         </div></details>}
       </div>;
     }
-    if (modal === 'group-introduction' && group && member) return <div className="tg-stack">{isDiscoverableGroup(group) ? <PublicGroupIntroduction state={state} groupId={group.id} viewerId={uid} mode="member"/> : <><h2>{group.name}</h2><p>{group.introduction || '모임 소개를 준비하고 있어요.'}</p><h3>새 멤버에게 전하는 인사</h3><p>{discoveryProfile(group).welcome || '함께해 주셔서 반가워요.'}</p><h3>모임 이용 안내</h3><p>{discoveryProfile(group).joinGuide || '모임 대화에서 인사하고 함께할 약속을 골라보세요.'}</p></>}<button type="button" onClick={() => open('members')}><Users size={17}/>멤버 {group.memberIds.filter(id => !group.blockedMemberIds?.includes(id)).length}명 보기</button></div>;
+    if (modal === 'group-introduction' && group && member) return <div className="tg-stack">{isDiscoverableGroup(group) ? <PublicGroupIntroduction state={state} groupId={group.id} viewerId={uid} mode="member"/> : <><h2>{group.name}</h2>{isSafeTogetherImageUrl(group.cover) && <ActivityCoverImage image={group.cover} reference={group.cover.startsWith('/') && group.cover.includes('/media/groups/')} className="tg-intro-cover"/>}<p>{group.introduction || '모임 소개를 준비하고 있어요.'}</p><h3>새 멤버에게 전하는 인사</h3><p>{discoveryProfile(group).welcome || '함께해 주셔서 반가워요.'}</p><h3>모임 이용 안내</h3><p>{discoveryProfile(group).joinGuide || '모임 대화에서 인사하고 함께할 약속을 골라보세요.'}</p></>}<button type="button" onClick={() => open('members')}><Users size={17}/>멤버 {group.memberIds.filter(id => !group.blockedMemberIds?.includes(id)).length}명 보기</button></div>;
     if (modal === 'place-detail' && group && member && placeDetail) return businessContent(placeDetail, true);
     if (modal === 'chat-place-proposal' && isCurrentProposalRoom) {
       if (!chatProposal) return <p role="status">이 대화의 장소 제안을 확인할 수 없어요.</p>;

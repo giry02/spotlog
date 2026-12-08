@@ -48,7 +48,7 @@ function CategoryPicker({ selected, subtopic, onChoose, onSubtopic, compact = fa
   </div>;
 }
 
-function RecruitmentCard({ group, onOpen, onJoin, featured = false, matchingTopics, matchingSubtopic }: { group: PublicGroupDiscoveryCard; onOpen: (id: string) => void; onJoin?: (id: string) => void; featured?: boolean; matchingTopics?: readonly GroupTopic[]; matchingSubtopic?: string }) {
+function RecruitmentCard({ group, onOpen, onJoin, featured = false, detailed = false, matchingTopics, matchingSubtopic }: { group: PublicGroupDiscoveryCard; onOpen: (id: string, activityId?: string) => void; onJoin?: (id: string) => void; featured?: boolean; detailed?: boolean; matchingTopics?: readonly GroupTopic[]; matchingSubtopic?: string }) {
   const [failedImage, setFailedImage] = useState('');
   const matchingTopic = group.topics.find(id => matchingTopics?.includes(id));
   const topic = topics.find(item => item.id === (matchingTopic ?? group.topics[0]));
@@ -58,16 +58,25 @@ function RecruitmentCard({ group, onOpen, onJoin, featured = false, matchingTopi
   const action = group.joined ? '가입 중' : group.pending && group.joinMode !== 'DIRECT' ? '승인 대기' : group.recruitment === 'PAUSED' ? '모집 휴식' : group.joinMode === 'DIRECT' ? '바로 가입' : '가입 신청';
   const canJoin = onJoin && !group.joined && !(group.pending && group.joinMode !== 'DIRECT') && group.recruitment !== 'PAUSED';
   const JoinIcon = group.joinMode === 'DIRECT' ? UserRoundPlus : ClipboardList;
-  return <article className={`gd-group-card${featured ? ' gd-group-card--featured' : ''}`}>
+  const introduction = group.introduction.trim() || group.welcome.trim();
+  const upcoming = group.nextActivity;
+  const joinAction = canJoin ? <button type="button" className={`gd-card-join${detailed ? ' gd-card-join--labelled' : featured ? '' : ' gd-card-join--compact'}`} aria-label={`${group.name} ${action}`} title={action} onClick={() => onJoin(group.id)}><JoinIcon size={18} aria-hidden="true"/>{(detailed || featured) && action}</button> : <span className="gd-join-mode">{action}</span>;
+  return <article className={`gd-group-card${featured ? ' gd-group-card--featured' : ''}${detailed ? ' gd-group-card--detailed' : ''}`}>
     <button type="button" className="gd-group-open" onClick={() => onOpen(group.id)} aria-label={`${group.name} 모임 소개 보기`}>
       <span className="gd-group-photo">{group.cover && failedImage !== group.cover ? <img src={group.cover} alt="" loading="lazy" onError={() => setFailedImage(group.cover)}/> : <span className="gd-photo-fallback" aria-hidden="true">{topic?.emoji || '👥'}</span>}{group.example && <span className="gd-example-badge">예시</span>}</span>
       <span className="gd-group-copy">{featured && <span className="gd-featured-label">지역·관심사로 둘러볼 모임</span>}<strong>{group.name}</strong>
+        {detailed && introduction && <span className="gd-row-introduction">{introduction}</span>}
         <span className="gd-row-meta">{[[group.region, group.district, group.neighborhood].filter(Boolean).join(' '), subtopic?.label || topic?.label, `${group.memberCount}명`].filter(Boolean).join(' · ')}</span>
         {featured && <span className="gd-welcome">{group.welcome}</span>}
-        {group.nextActivity ? <span className="gd-next-date"><CalendarDays size={13} aria-hidden="true"/><span>{eventDate(group.nextActivity)} · {group.nextActivity.title}</span></span> : !featured && <span className="gd-welcome">{group.welcome}</span>}
+        {!detailed && (upcoming ? <span className="gd-next-date"><CalendarDays size={13} aria-hidden="true"/><span>{eventDate(upcoming)} · {upcoming.title}</span></span> : !featured && <span className="gd-welcome">{group.welcome}</span>)}
       </span>
     </button>
-    {canJoin ? <button type="button" className={`gd-card-join${featured ? '' : ' gd-card-join--compact'}`} aria-label={`${group.name} ${action}`} title={action} onClick={() => onJoin(group.id)}><JoinIcon size={18} aria-hidden="true"/>{featured && action}</button> : <span className="gd-join-mode">{action}</span>}
+    {detailed ? <div className="gd-row-footer">
+      {upcoming ? <button type="button" className="gd-row-activity" aria-label={`${upcoming.title} 공개 약속 보기`} onClick={() => onOpen(group.id, upcoming.id)}>
+        <CalendarDays size={16} aria-hidden="true"/><span className="gd-row-activity-copy"><span>{upcoming.kind === 'TRIP' ? '다가오는 여행' : '다가오는 번개·정모'}</span><small>{eventDate(upcoming)}</small><strong>{upcoming.title}</strong></span>
+      </button> : <p className="gd-row-activity-empty">표시할 공개 약속이 없어요</p>}
+      {joinAction}
+    </div> : joinAction}
   </article>;
 }
 function PublicActivityCard({ activity, group, onOpen }: { activity: PublicDiscoveryActivity; group: PublicGroupDiscoveryCard; onOpen: (id: string, activityId?: string) => void }) {
@@ -107,7 +116,7 @@ export default function GroupDiscovery({ state, viewerId, onOpenGroup, onCreate,
   const chooseTopic = (topic?: GroupTopic) => { update({ topic: filters.topic === topic ? undefined : topic, subtopic: undefined, categoryTopics: undefined, collectionId: undefined }); resetScroll(); };
   const more = (item: (typeof sections)[number]) => { const next = groupDiscoveryMoreFilters(filters, item); setFilters(next); onFiltersChange?.(next); resetScroll(); };
   const regionLabel = [filters.region, filters.district, filters.neighborhood].filter(Boolean).join(' ') || (filters.useMyRegion ? myRegionLabel : '') || '전체 지역';
-  const row = (group: PublicGroupDiscoveryCard, matchingTopics?: readonly GroupTopic[]) => <RecruitmentCard key={group.id} group={group} onOpen={onOpenGroup} onJoin={onJoinGroup} matchingTopics={matchingTopics} matchingSubtopic={filters.subtopic}/>;
+  const row = (group: PublicGroupDiscoveryCard, matchingTopics?: readonly GroupTopic[]) => <RecruitmentCard key={group.id} group={group} onOpen={onOpenGroup} onJoin={onJoinGroup} detailed matchingTopics={matchingTopics} matchingSubtopic={filters.subtopic}/>;
   const chips: Array<{ id: string; label: string; remove: Partial<GroupDiscoveryFilters> }> = [];
   if (filters.region) chips.push({ id: 'region', label: filters.region, remove: { region: '', district: '', neighborhood: '', useMyRegion: false, ...(filters.collectionId === 'area' ? { collectionId: undefined } : {}) } });
   if (filters.district) chips.push({ id: 'district', label: filters.district, remove: { district: '', neighborhood: '', useMyRegion: false } });

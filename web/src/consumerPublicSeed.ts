@@ -1,7 +1,4 @@
-import busanHaeundaeCover from '../../assets/spotlog/busan-haeundae-blue-hour.webp';
-import gangwonEastSeaCover from '../../assets/spotlog/gangwon-east-sea-sunrise.webp';
-import seoulForestCover from '../../assets/spotlog/seoul-forest-evening.webp';
-import { discoveryLandmarks, initialJourneys, placeCatalog, type Journey, type JourneyDay, type Place, type StoryBlock } from './data';
+import { initialJourneys, placeCatalog, type Journey, type JourneyDay, type Place, type StoryBlock } from './data';
 import { publicTourismJourneys } from './publicTourismContent';
 import { distanceKm, roundMinutes, parseDurationMinutes, formatClock } from './routeData';
 import { projectPublicJourney } from './reviewServiceBridge';
@@ -138,54 +135,65 @@ export const buildAiJourneyDraft = (sourcePlaces: Place[], requestedDays: number
 };
 
 const placesById = (ids: string[]) => ids.map((id) => placeCatalog.find((place) => place.id === id)).filter((place): place is Place => Boolean(place));
+const courseCover = (id: string) => placesById([id])[0]?.image ?? '';
+
+function coursePhoto(place: Place) {
+  const images = place.photos
+    ? place.photos.filter(photo => photo.availability !== 'withdrawn').map(photo => photo.image)
+    : [place.image];
+  return images.map(getPhotoSource).find(source => source?.placeId === place.id
+    || (place.id === 'busan-gamcheon' && source?.placeId === 'public-busan-gamcheon')
+    || (place.id === 'busan-waveon' && source?.placeId === 'catalog-busan-waveon'));
+}
 
 export const homeTripTemplates: HomeTripTemplate[] = [
   {
     id: 'curation-jeju-west', region: '제주', eyebrow: '바다 · 차밭 · 오름', title: '제주 서쪽의 장면만 천천히', duration: '1박 2일', dayCount: 2,
     summary: '협재의 바다에서 안덕의 차밭과 해안, 새별오름까지 이어지는 느린 제주 일정입니다.',
-    cover: discoveryLandmarks[0].image,
+    cover: courseCover('jeju-hyeopjae'),
     places: placesById(['jeju-hyeopjae', 'jeju-osulloc', 'jeju-sagye', 'jeju-saebyeol']),
   },
   {
     id: 'curation-busan-coast', region: '부산', eyebrow: '원도심 · 해운대 · 기장', title: '부산의 오래된 골목과 새 바다', duration: '1박 2일', dayCount: 2,
     summary: '감천의 골목에서 시작해 해운대의 밤과 기장 해안까지 이동하는 부산 동서 여행입니다.',
-    cover: busanHaeundaeCover,
+    cover: courseCover('public-busan-gamcheon'),
     places: placesById(['busan-gamcheon', 'busan-signiel', 'busan-amso', 'busan-waveon']),
   },
   {
     id: 'curation-gangwon-slow', region: '강원', eyebrow: '동해 · 강변', title: '강릉의 아침, 정선의 느린 오후', duration: '1박 2일', dayCount: 2,
     summary: '안목해변의 아침 산책과 아우라지 강변의 오후를 각각 충분히 머무는 일정입니다.',
-    cover: gangwonEastSeaCover,
+    cover: courseCover('gangneung-anmok'),
     places: placesById(['gangneung-anmok', 'jeongseon-rail']),
   },
   {
     id: 'curation-seoul-halfday', region: '서울', eyebrow: '숲 · 골목 · 한강', title: '서울숲에서 한강까지 걷는 하루', duration: '당일 여행', dayCount: 1,
     summary: '서울숲의 초록에서 성수 골목을 지나 뚝섬의 저녁까지, 걸어서 이어지는 도심 하루 여행입니다.',
-    cover: seoulForestCover,
+    cover: courseCover('seoul-seoulforest'),
     places: placesById(['seoul-seoulforest', 'seoul-seongsu-yeonbang', 'seoul-tukseom-hangang']),
   },
   {
     id: 'curation-suncheon-yeosu', region: '전남', eyebrow: '정원 · 갈대 · 여수 밤바다', title: '초록에서 밤바다로, 순천과 여수', duration: '2박 3일', dayCount: 3,
     summary: '순천의 정원과 갈대밭을 충분히 걷고 여수의 섬과 야경으로 마무리하는 2박 3일입니다.',
-    cover: placesById(['suncheon-garden'])[0]?.image ?? gangwonEastSeaCover,
+    cover: courseCover('suncheon-garden'),
     places: placesById(['suncheon-garden', 'suncheon-bay', 'yeosu-odongdo', 'yeosu-dolsan']),
   },
   {
     id: 'curation-east-coast', region: '강원', eyebrow: '강릉 · 양양 · 속초 · 고성', title: '파도를 따라 북쪽으로 가는 동해안', duration: '3박 4일', dayCount: 4,
     summary: '강릉의 아침부터 양양의 해안, 속초의 시장과 고성의 잔잔한 바다까지 북쪽으로 이어갑니다.',
-    cover: gangwonEastSeaCover,
+    cover: courseCover('gangneung-anmok'),
     places: placesById(['gangneung-anmok', 'gangneung-ojukheon', 'yangyang-naksansa', 'yangyang-surfy', 'sokcho-yeonggeumjeong', 'sokcho-central-market', 'goseong-ayajin', 'goseong-cheonjin']),
   },
   {
     id: 'curation-southern-road', region: '남도', eyebrow: '전주 · 담양 · 순천 · 여수 · 통영', title: '골목과 정원, 섬을 잇는 남도 로드트립', duration: '4박 5일', dayCount: 5,
     summary: '전주의 골목에서 출발해 담양과 순천의 초록을 지나 여수와 통영의 바다에 닿는 긴 국내 여행입니다.',
-    cover: busanHaeundaeCover,
+    cover: courseCover('jeonju-hanok'),
     places: placesById(['jeonju-hanok', 'jeonju-nambu-market', 'damyang-juknokwon', 'damyang-metasequoia', 'suncheon-garden', 'suncheon-bay', 'yeosu-odongdo', 'yeosu-dolsan', 'tongyeong-dongpirang', 'tongyeong-mireuksan']),
   },
 ];
 
 export const publishTemplateJourney = (template: HomeTripTemplate, meta: { id: string; title: string; author: string; dateRange: string; saves: number; story: string }): Journey => {
-  const generated = buildAiJourneyDraft(template.places, template.dayCount, false, '여행자가 고른 장소', meta.id);
+  const routePlaces = template.places.map(place => ({ ...place, image: coursePhoto(place)?.image ?? '' }));
+  const generated = buildAiJourneyDraft(routePlaces, template.dayCount, false, '여행자가 고른 장소', meta.id);
   return {
     ...generated,
     id: meta.id,
@@ -205,10 +213,21 @@ export const publishTemplateJourney = (template: HomeTripTemplate, meta: { id: s
     isMine: false,
     days: generated.days.map((day) => ({
       ...day,
-      blocks: day.blocks.map((block) => block.type !== 'TEXT' ? block : {
-        ...block,
-        heading: block.heading === 'AI가 제안한 하루의 흐름' ? '이 여행의 하루 흐름' : block.heading,
-        body: block.body?.replace('AI 가이드 메모', '여행자 메모').replace('이 글은 여행자가 고른 장소의 위치와 체류시간을 바탕으로 만든 초안입니다.', '이 글은 실제로 고른 장소의 위치와 머문 시간을 바탕으로 정리한 여행 기록입니다.'),
+      blocks: day.blocks.flatMap((block): StoryBlock[] => {
+        if (block.type === 'PLACE') {
+          const place = day.places.find(item => item.id === block.placeId);
+          const source = place && coursePhoto(place);
+          if (place && source) return [
+            { id: `${block.id}-photo`, type: 'IMAGE', image: source.image,
+              caption: `장소 자료 사진 · ${source.caption || place.name}`, placeId: place.id },
+            block,
+          ];
+        }
+        if (block.type !== 'TEXT') return [block];
+        return [{ ...block,
+          heading: block.heading === 'AI가 제안한 하루의 흐름' ? '이 여행의 하루 흐름' : block.heading,
+          body: block.body?.replace('AI 가이드 메모', '여행자 메모').replace('이 글은 여행자가 고른 장소의 위치와 체류시간을 바탕으로 만든 초안입니다.', '이 글은 실제로 고른 장소의 위치와 머문 시간을 바탕으로 정리한 여행 기록입니다.'),
+        }];
       }),
     })),
   };

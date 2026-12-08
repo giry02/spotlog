@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createEmptyState } from '../src/together/model.ts';
 import { groupDashboardRecordDestination, selectGroupHomeDashboard } from '../src/together/groupHomeDashboardModel.ts';
+import { memberActivityPhoto, publicExampleActivityPhoto } from '../src/together/groupPhotoAssets.ts';
 
 const at = new Date('2026-11-10T09:00:00+09:00');
 const place = (id, extra = {}) => ({ id, kind: 'CAFE', name: `${id} 지점`, area: '부산', address: `${id} 주소`, image: `/${id}.jpg`, description: '', note: '개인 장소 비밀', duration: '', lat: 35, lng: 129, ...extra });
@@ -42,6 +43,23 @@ test('places keep explicit group holding order and exclude personal, withdrawn a
   assert.deepEqual(value.places.map(item => item.id), ['cafe-a', 'cafe-b']); assert.equal(value.placeCount, 2);
   const output = JSON.stringify(value); for (const secret of ['개인 장소 비밀', '긴 소개 비밀', '다른 모임 사진 비밀', 'secret-photo', 'foreign-post', 'orphan']) assert.equal(output.includes(secret), false);
   assert.deepEqual(value.members.map(item => item.id), ['owner', 'me']); assert.equal(value.notice.id, 'group-notice');
+});
+
+test('group photography uses labelled references only for known examples and preserves member uploads', () => {
+  const group = { id: 'public-busan-guide', sourceKind: 'EXAMPLE' };
+  const activity = { id: 'public-busan-guide-next', groupId: group.id };
+  const reference = publicExampleActivityPhoto(group.id, activity.id);
+  assert.match(reference, /coastal-walking-20261109\.jpg$/);
+  const catalogue = [{ id: 'public-busan-dongbaek', image: '/personal.jpg', personal: true }, { id: 'public-busan-dongbaek', image: '/licensed-island.jpg' }];
+  assert.equal(publicExampleActivityPhoto(group.id, activity.id, catalogue), '/licensed-island.jpg');
+  assert.equal(publicExampleActivityPhoto(group.id, 'private-appointment'), '');
+  assert.equal(publicExampleActivityPhoto('unseeded', 'unseeded-next'), '');
+  assert.deepEqual(memberActivityPhoto(group, activity), { image: reference, reference: true });
+  const uploaded = { ...activity, cover: '/member-only.jpg' };
+  assert.deepEqual(memberActivityPhoto(group, uploaded), { image: '/member-only.jpg', reference: false });
+  assert.deepEqual(memberActivityPhoto({ ...group, sourceKind: 'LOCAL' }, activity), { image: '', reference: false });
+  assert.deepEqual(memberActivityPhoto({ id: 'other' }, uploaded), { image: '', reference: false });
+  assert.equal(publicExampleActivityPhoto(group.id, uploaded.id), reference);
 });
 
 test('recent post labels and mosaic retain exact activity identities without including malformed sibling references', () => {

@@ -19,7 +19,11 @@ export function selectTravelLandingContent(templates: ReadonlyArray<HomeTripTemp
     return [{ ...template, places: current }];
   });
   const projection = selectTravelHomeContent(approvedTemplates, journals, places, references, filters);
-  const visibleIds = new Set(projection.courses.map(item => item.id));
-  return { ...projection, templates: approvedTemplates.filter(item => visibleIds.has(item.id)),
+  const visibleCourses = new Map(projection.courses.map(item => [item.id, item]));
+  const visibleTemplates = approvedTemplates.flatMap(template => {
+    const course = visibleCourses.get(template.id);
+    return course ? [{ ...template, cover: course.cover }] : [];
+  });
+  return { ...projection, templates: visibleTemplates,
     regions: [...new Set(approvedTemplates.map(item => item.region.trim()).filter(Boolean))] };
 }

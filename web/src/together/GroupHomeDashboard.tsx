@@ -52,13 +52,13 @@ export default function GroupHomeDashboard({ value, onIntroduction, onChat, onAc
         <header className="ghd-section-heading"><h2 id={uid + '-next'}>다음 {next.kind === 'TRIP' ? '여행' : '만남'}</h2><button type="button" className="ghd-more" onClick={onActivities}>전체 {value.upcomingCount}<ChevronRight size={15}/></button></header>
         <article className="ghd-next">
           <button type="button" className="ghd-next-main" aria-label={next.title + ' · 약속 상세'} aria-describedby={uid + '-participation'} onClick={() => onActivity(next.id)}>
-            <span className="ghd-next-image"><HubPhoto src={next.cover} alt="" icon="calendar"/></span>
+            <span className="ghd-next-image"><HubPhoto src={next.cover} alt="" icon="calendar"/>{next.coverReference && <small className="tg-reference-label">참고 이미지</small>}</span>
             <span className="ghd-next-copy"><small>{when(next)}</small><strong>{next.title}</strong><span><MapPin size={14}/>{next.venue || '만나는 장소 미정'}</span><span><Users size={14}/>참가 선택 {next.participantCount}{next.capacity ? '/' + next.capacity : ''}명{next.routeCount > 0 && ' · 동선 ' + next.routeCount + '곳'}</span></span>
             <ChevronRight size={18} aria-hidden="true"/>
             <span className="ghd-next-status" id={uid + '-participation'}>{next.ownParticipation === 'JOINED' ? '참가 예정' : next.ownParticipation === 'DECLINED' ? '불참' : '내 참가 여부 미정'}</span>
           </button>
         </article>
-        {value.upcoming.length > 0 && <div className="ghd-upcoming" aria-label="이어서 예정된 약속">{value.upcoming.map(item => <button type="button" key={item.id} onClick={() => onActivity(item.id)}><CalendarDays size={17}/><span><strong>{item.title}</strong><small>{when(item)}</small></span><ChevronRight size={16}/></button>)}</div>}
+        {value.upcoming.length > 0 && <div className="ghd-upcoming" aria-label="이어서 예정된 약속">{value.upcoming.map(item => <button type="button" key={item.id} onClick={() => onActivity(item.id)}>{item.cover ? <span className="ghd-upcoming-photo"><HubPhoto src={item.cover} alt="" icon="calendar"/></span> : <CalendarDays size={17}/>}<span><strong>{item.title}</strong><small>{when(item)}{item.coverReference && ' · 참고 이미지'}</small></span><ChevronRight size={16}/></button>)}</div>}
       </section>
       : <section className="ghd-start" aria-labelledby={uid + '-start'}><span className="ghd-start-icon"><CalendarDays size={22}/></span><h2 id={uid + '-start'}>{starting ? '첫 만남을 시작해 볼까요?' : '다음에는 어디서 만날까요?'}</h2><p>{starting ? '식사 약속부터 함께 가는 여행까지, 하나의 일정에서 준비하고 이야기해요.' : '함께 남긴 장소와 기록으로 다음 약속을 이어가요.'}</p><button type="button" className="ghd-start-primary" onClick={onCreateActivity}>{starting ? '첫 약속·여행 만들기' : '다음 약속·여행 만들기'}<Plus size={17}/></button><div className="ghd-start-links"><button type="button" onClick={onPlaces}><MapPin size={17}/>장소부터 모으기</button><button type="button" onClick={onMembers}><Users size={17}/>함께할 멤버 보기</button></div></section>}
 

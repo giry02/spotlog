@@ -1,16 +1,26 @@
+import { useState } from 'react';
 import { BookOpen, CalendarDays, ChevronRight, ImagePlus, MapPin, MessageCircle, Route, Sparkles } from 'lucide-react';
 import type { ActivityWorkspaceModel } from './activityWorkspace';
+import { PhotoCredit } from '../PublicTourismCredit';
 import './activity-workspace.css';
 
+export function ActivityCoverImage({ image, reference, className, showCredit = true }: { image: string; reference?: boolean; className: string; showCredit?: boolean }) {
+  const [failed, setFailed] = useState('');
+  if (!image || image === failed) return null;
+  return <figure className={className}><img src={image} alt="" loading="lazy" onError={() => setFailed(image)}/>{reference && <figcaption className="tg-reference-label">참고 이미지</figcaption>}{showCredit && <PhotoCredit image={image}/>}</figure>;
+}
+
 const labels = { UNSCHEDULED: '함께 정하는 중', UPCOMING: '다가오는 약속', TODAY: '오늘 함께하는 일정', PAST: '지난 약속', CANCELLED: '취소된 약속', ARCHIVED: '보관한 약속' };
-export function ActivityPhaseHeading({ value, when, venue, onChat, onRoute, onRecords, onChooseDate }: {
-  value: ActivityWorkspaceModel; when: string; venue: string; onChat: () => void; onRoute: () => void; onRecords: () => void; onChooseDate?: () => void;
+export function ActivityPhaseHeading({ value, when, venue, photo, onChat, onRoute, onRecords, onChooseDate }: {
+  value: ActivityWorkspaceModel; when: string; venue: string; photo?: { image: string; reference: boolean }; onChat: () => void; onRoute: () => void; onRecords: () => void; onChooseDate?: () => void;
 }) {
   const ended = ['PAST','ARCHIVED'].includes(value.phase);
   return <section className="activity-phase-heading" data-phase={value.phase} aria-label="현재 약속 안내">
-    <small>{labels[value.phase]}</small>
-    <div className="activity-phase-facts"><CalendarDays size={18}/><strong>{when}</strong></div>
-    <div className="activity-phase-venue"><MapPin size={16}/><span>{venue || '만나는 장소 미정'}</span></div>
+    <div className="activity-phase-overview"><div className="activity-phase-copy"><small>{labels[value.phase]}</small>
+      <div className="activity-phase-facts"><CalendarDays size={18}/><strong>{when}</strong></div>
+      <div className="activity-phase-venue"><MapPin size={16}/><span>{venue || '만나는 장소 미정'}</span></div></div>
+      {photo?.image && <ActivityCoverImage {...photo} className="activity-phase-photo"/>}
+    </div>
     <div className="activity-phase-actions">
       {value.phase === 'TODAY' ? <><button type="button" className="is-primary" onClick={onRoute}><Route size={17}/>지도·동선 보기</button><button type="button" onClick={onChat}><MessageCircle size={17}/>약속 대화</button></>
         : ended ? <><button type="button" className="is-primary" onClick={onRecords}><BookOpen size={17}/>사진·후기 보기</button><button type="button" onClick={onRoute}><Route size={17}/>{value.phase === 'ARCHIVED' ? '보관한 동선' : '지난 동선'}</button></>

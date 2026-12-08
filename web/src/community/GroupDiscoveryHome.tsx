@@ -15,8 +15,9 @@ const weekdayLabel = (date: string) => new Date(`${date}T12:00:00+09:00`).toLoca
 
 function GroupPhoto({ group }: { group: DiscoveryGroupCard }) {
   const [failed, setFailed] = useState('');
+  const topic = topicOptions.find(item => item.id === group.topics[0]);
   return group.cover && failed !== group.cover ? <img src={group.cover} alt="" loading="lazy" onError={() => setFailed(group.cover)}/>
-    : <span className="gdh-photo-fallback" aria-hidden="true"><ImageOff size={25}/></span>;
+    : <span className="gdh-photo-fallback" aria-hidden="true">{topic?.emoji || <ImageOff size={25}/>}</span>;
 }
 
 function PhotoGroupCard({ group, meetup, onOpen }: { group: DiscoveryGroupCard; meetup?: DiscoveryMeetupCard; onOpen: (groupId: string) => void }) {

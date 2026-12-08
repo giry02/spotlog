@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isPublicHomeJournal, matchesHomeTravelDuration, selectTravelHomeContent, homeJournalSourceLabel } from '../src/community/travelHomeModel.ts';
+import { journeyCoverCandidates } from '../src/journeyCoverModel.ts';
 
 const place = (id, kind = 'CAFE', area = '부산 수영구', extra = {}) => ({
   id, kind, area, name: id, address: `${area} 공개 주소`, image: '', description: '공개 장소 소개', note: '공개 카탈로그 팁',
@@ -160,6 +161,24 @@ test('a withdrawn cover supplied by the caller is not resurrected from an embedd
   const result = select([course('course', { cover: '', publicJourney: source, places: [{ ...cafe, image: '/withdrawn-place.webp' }] })], [], {}, [currentPlace]);
   assert.equal(result.courses.length, 1); assert.equal(result.courses[0].cover, '');
   assert.equal(JSON.stringify(result).includes('/withdrawn-'), false);
+});
+
+test('travel covers keep the chosen image, then use an authored photo or a current route photo', () => {
+  const source = journal('example');
+  source.days[0].places = [{ ...cafe, image: '/stale-place.webp' }];
+  source.days[0].blocks = [{ id: 'photo', type: 'IMAGE', image: '/own-photo.webp' }];
+  assert.deepEqual(journeyCoverCandidates(source), ['/approved-journal.webp', '/own-photo.webp', '/stale-place.webp']);
+  source.cover = '';
+  assert.equal(select([], [source]).journals[0].cover, '/own-photo.webp');
+  source.days[0].blocks = [];
+  assert.equal(select([], [source]).journals[0].cover, '');
+  const current = { ...cafe, image: '/old-cover.webp', photos: [
+    { image: '/withdrawn.webp', availability: 'withdrawn' }, { image: '/wrong-place.webp', placeId: 'elsewhere' },
+    { image: '/current.webp', placeId: cafe.id },
+  ] };
+  const result = select([course('no-cover', { cover: '' })], [source], {}, [current]);
+  assert.equal(result.journals[0].cover, '/current.webp');
+  assert.equal(result.courses[0].cover, '/current.webp');
 });
 
 test('published examples, editorial recommendations and server-authored journals keep distinguishable source labels', () => {

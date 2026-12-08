@@ -51,6 +51,7 @@ function fixture({populated=false,save=true,planStage='DRAFT',initialDay,remembe
     './coursePreviewModel':{courseDayFacts:()=>({stayMinutes:0}),courseStayLabel:()=>''},
     './together/creationPreferences':{privatePlanningPreferences:()=>null},
     './planningAiAvailability':{placeSearchActionLabel:'AI로 장소 찾기',planningAiAvailable:true},
+    './JourneyCoverImage':{JourneyCover:'JourneyCover'},
   };
   const module={exports:{}};
   vm.runInNewContext(`(function(require,module,exports){${compiled}\n})`,{structuredClone,requestAnimationFrame:callback=>callback(),document:{getElementById:()=>null}})(name=>{

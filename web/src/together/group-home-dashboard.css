@@ -40,6 +40,9 @@
 .ghd-upcoming { display:grid; min-width:0; }
 .tg .group-home-dashboard .ghd-upcoming>button { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--line,#e5e5df); width:100%; }
 .ghd-upcoming>button>span { display:grid; gap:3px; flex:1; min-width:0; }
+.ghd-upcoming>button>.ghd-upcoming-photo { width:42px; height:42px; flex:0 0 42px; }
+.ghd-upcoming-photo>.ghd-photo { height:100%; }
+.ghd-next-image { position:relative; }
 .ghd-upcoming strong { font-size:14px; line-height:20px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 
 .ghd-start { display:grid; gap:10px; border:1px solid #deded8; border-radius:12px; padding:16px; background:#fff; min-width:0; }
