@@ -267,9 +267,26 @@ tbody th{font-weight:850}
 }
 .feature-overview{align-items:stretch}
 .feature-overview h3 a{color:inherit}
-.closing.cover .slide-body{grid-template-columns:minmax(0,1fr)}
-.closing h2{font-size:80px;letter-spacing:-.055em}
-@media (max-width:680px){.closing h2{font-size:clamp(42px,12vw,60px)}}
+.release-plan .slide-body{display:grid;align-content:center}
+.release-stages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;list-style:none;padding:0}
+.release-stage{display:grid;grid-template-rows:auto 1fr auto;gap:18px;min-width:0;padding-top:18px;border-top:4px solid #91aecb}
+.release-stage:nth-child(2){border-color:#5b86af}
+.release-stage:nth-child(3){border-color:var(--blue)}
+.release-stage h3{display:flex;gap:11px;align-items:baseline;font-size:29px;line-height:1.22;letter-spacing:-.035em}
+.release-stage h3 span{color:var(--blue);font-size:17px;font-weight:850;white-space:nowrap;letter-spacing:0}
+.release-stage ul{display:grid;align-content:start;gap:9px;padding-left:1.08em;font-size:19px}
+.release-stage li::marker{color:var(--blue)}
+.release-check{min-height:112px;padding:12px 14px;background:var(--pale);color:var(--muted);font-size:17px;line-height:1.42}
+.release-check strong{display:block;margin-bottom:4px;color:var(--blue)}
+@media (max-width:680px){
+  .release-plan{scroll-margin-top:58px}
+  .release-stages{grid-template-columns:1fr;gap:19px}
+  .release-stage{gap:10px;padding-top:12px;border-top-width:3px}
+  .release-stage h3{font-size:23px}
+  .release-stage h3 span{font-size:14px}
+  .release-stage ul{gap:5px;font-size:15px}
+  .release-check{min-height:0;padding:9px 11px;font-size:14px}
+}
 .execution-plan{display:grid;align-content:center;gap:11px}
 .execution-schedule{width:100%;table-layout:fixed;border-collapse:collapse;font-size:16px;line-height:1.25;word-break:keep-all;overflow-wrap:anywhere}
 .execution-schedule th:first-child{width:23%;padding-left:12px;text-align:left}
@@ -331,7 +348,7 @@ tbody th{font-weight:850}
     <li><a href="#assistant"><span>02</span><strong>AI 만들기·대화방과 주요 기능</strong><span>06–10</span></a></li>
     <li><a href="#advantage"><span>03</span><strong>경쟁 우위 후보와 NOL 비교</strong><span>11–13</span></a></li>
     <li><a href="#business"><span>04</span><strong>수익모델·예상 매출·월 손익</strong><span>14–18</span></a></li>
-    <li><a href="#settlement"><span>05</span><strong>정산과 보고 마무리</strong><span>19–20</span></a></li>
+    <li><a href="#settlement"><span>05</span><strong>정산과 단계별 공개 계획</strong><span>19–20</span></a></li>
   </ol></div>
   <footer class="foot"><span>스팟인모임 개발 중간보고</span><span class="page-no">02 / 20</span></footer>
 </section>
@@ -685,12 +702,28 @@ tbody th{font-weight:850}
   <footer class="foot"><span>8인 행사 정산 예시</span><span class="page-no">19 / 20</span></footer>
 </section>
 
-<section class="slide cover closing" id="complete" data-title="보고 완료" aria-labelledby="title-complete" hidden>
-  <header><p class="label">스팟인모임 개발 중간보고</p></header>
+<section class="slide release-plan" id="complete" data-title="단계별 공개 계획" aria-labelledby="title-complete" hidden>
+  <header><p class="kicker">서비스 공개 계획</p><h2 id="title-complete" tabindex="-1">초대 공개부터 제휴 확대까지</h2><p>각 단계의 공개 조건을 확인한 뒤 대상과 기능을 넓힙니다.</p></header>
   <div class="slide-body">
-    <div><h2 id="title-complete" tabindex="-1">감사합니다</h2><p class="intro">질의응답</p></div>
+    <ol class="release-stages">
+      <li class="release-stage">
+        <h3><span>1차</span>초대 공개</h3>
+        <ul><li>AI 장소 추천과 모임·약속·여행 초안</li><li>장소 검색·보관함</li><li>가입·초대, 일정 공유, 기본 대화·검색</li></ul>
+        <p class="release-check"><strong>공개 조건</strong>서로 다른 실제 계정으로 가입·초대·일정 공유를 확인하고, 운영 AI의 응답을 검증</p>
+      </li>
+      <li class="release-stage">
+        <h3><span>2차</span>정식 공개</h3>
+        <ul><li>약속방·투표·준비물</li><li>AI 대화 요약과 원문 확인</li><li>영수증 OCR·예치금·N분의 1 정산</li></ul>
+        <p class="release-check"><strong>공개 조건</strong>멤버 권한과 요약 정확도를 검증하고, 영수증 수정부터 정산 마감까지 확인</p>
+      </li>
+      <li class="release-stage">
+        <h3><span>3차</span>제휴 확대</h3>
+        <ul><li>기업 행사 운영과 단체 견적</li><li>가이드·투어 광고와 예약</li><li>업체용 투어 등록·홍보·예약 인원 관리</li></ul>
+        <p class="release-check"><strong>공개 조건</strong>제휴 업체와 예약 운영을 점검하고, 실결제·취소·환불·정산 연동을 검증</p>
+      </li>
+    </ol>
   </div>
-  <footer class="foot"><span class="page-no">20 / 20</span></footer>
+  <footer class="foot"><span>감사합니다 · 질의응답</span><span class="page-no">20 / 20</span></footer>
 </section>
 </div>
 <nav class="pager" aria-label="장표 이동">
