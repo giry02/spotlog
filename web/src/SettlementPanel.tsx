@@ -20,7 +20,7 @@ type Props = {
 };
 
 type Tab = 'expenses' | 'deposits' | 'finish';
-type Editor = { kind: 'budget' } | { kind: 'expense'; current?: SettlementExpense } |
+type Editor = { kind: 'budget' } | { kind: 'expense'; expenseId?: string } |
   { kind: 'deposit'; memberId?: string; current?: SettlementDeposit };
 
 const tabs = [
@@ -84,7 +84,8 @@ function ExpenseEditor({ members, current, preferredPayerId, demoReceipt, onComm
   const [payerId, setPayerId] = useState(current?.payerId
     ?? active.find(member => member.id === preferredPayerId)?.id ?? active[0]?.id ?? SETTLEMENT_POT_ID);
   const [participantIds, setParticipantIds] = useState(current?.participantIds ?? active.map(member => member.id));
-  const [receipt, setReceipt] = useState<SettlementReceipt | undefined>(current?.receipt);
+  const [receiptEdit, setReceiptEdit] = useState<{ value: SettlementReceipt | undefined }>();
+  const receipt = receiptEdit ? receiptEdit.value : current?.receipt;
   const numeric = readAmount(amount);
   const count = participantIds.length;
   const quotient = Math.floor(numeric / count);
@@ -98,7 +99,7 @@ function ExpenseEditor({ members, current, preferredPayerId, demoReceipt, onComm
     onCommit({ id: current?.id ?? crypto.randomUUID(), title, amount: numeric, date, payerId, participantIds, ...(receipt && { receipt }) });
   }}>
     <h3>{current ? '지출 수정' : '지출 등록'}</h3>
-    <ReceiptAttachmentField demoReceipt={demoReceipt} value={receipt} onChange={setReceipt} onRecognizedTotal={total => setAmount(String(total))} />
+    <ReceiptAttachmentField demoReceipt={demoReceipt} value={receipt} onChange={value => setReceiptEdit({ value })} onRecognizedTotal={total => setAmount(String(total))} />
     <label className="settlement-panel__field">사용한 곳 또는 항목
       <input value={title} onChange={event => setTitle(event.currentTarget.value)} placeholder="예: 저녁 식사" maxLength={100} required />
     </label>
@@ -206,6 +207,8 @@ export default function SettlementPanel({ ledger, scopeTitle, roster, preferredP
     }
   }, [ledger, roster]);
   const summary = useMemo(() => calculateSettlement(view), [view]);
+  const expenseId = editor?.kind === 'expense' ? editor.expenseId : undefined;
+  const expenseToEdit = view.expenses.find(expense => expense.id === expenseId);
   useEffect(() => {
     if (!editor) return;
     const frame = requestAnimationFrame(() => {
@@ -304,8 +307,8 @@ export default function SettlementPanel({ ledger, scopeTitle, roster, preferredP
           <Plus size={16} aria-hidden="true" /> 지출 등록
         </button>}
       </div>
-      {editable && editor?.kind === 'expense' && <ExpenseEditor key={editor.current?.id ?? 'new'} members={view.members}
-        current={editor.current} preferredPayerId={preferredPayerId} demoReceipt={demoReceipt} onCancel={() => changeEditor(null)}
+      {editable && editor?.kind === 'expense' && (!expenseId || expenseToEdit) && <ExpenseEditor key={expenseId ?? 'new'} members={view.members}
+        current={expenseToEdit} preferredPayerId={preferredPayerId} demoReceipt={demoReceipt} onCancel={() => changeEditor(null)}
         onCommit={expense => commit(() => saveSettlementExpense(view, expense), '지출을 저장했어요.')} />}
       {view.expenses.length ? <ul className="settlement-panel__list">
         {[...view.expenses].sort((a, b) => b.date.localeCompare(a.date)).map(expense => <li key={expense.id}>
@@ -324,7 +327,7 @@ export default function SettlementPanel({ ledger, scopeTitle, roster, preferredP
               <span>지출을 삭제할까요?</span><button type="button" onClick={() => setDeleteId('')}>취소</button>
               <button type="button" className="settlement-panel__negative" onClick={() => commit(() => deleteSettlementExpense(view, expense.id), '지출을 삭제했어요.')}>삭제 확인</button>
             </> : <>
-              <button type="button" aria-label={`${expense.title} 지출 수정`} onClick={() => changeEditor({ kind: 'expense', current: expense })}>수정</button>
+              <button type="button" aria-label={`${expense.title} 지출 수정`} onClick={() => changeEditor({ kind: 'expense', expenseId: expense.id })}>수정</button>
               <button type="button" aria-label={`${expense.title} 지출 삭제`} onClick={() => setDeleteId(expense.id)}>삭제</button>
             </>}
           </div>}
